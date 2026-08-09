@@ -156,7 +156,7 @@ template <typename VaddChildT> void test_sequence(int argc, char **argv) {
     auto Q = set_queue();
     print_info(qout, Q.get_device());
 
-#ifdef MEASURE_NORMAL
+#if MEASURE_NORMAL
     VectorAddHost<int> VaddH{Q}; // Q unused for this derived class
     VectorAddTester<int> TesterH{VaddH, Cfg.Size, Cfg.NReps};
     TesterH.initialize();

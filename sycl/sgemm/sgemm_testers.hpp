@@ -220,13 +220,15 @@ template <typename MMChildT> void test_sequence(int argc, char **argv) {
     rand_initialize(A.data(), A.size(), MINF, MAXF);
     rand_initialize(B.data(), B.size(), MINF, MAXF);
 
-#ifdef MEASURE_NORMAL
+#if MEASURE_NORMAL || VERIFY
     qout << "Calculating host" << std::endl;
     MatrixMultHost<Ty> MMultH{Q}; // Q unused for this derived class
     MatrixMultTester<Ty> TesterH{MMultH, A.data(), B.data(),
                                  Cfg.Ax, Cfg.Ay,   Cfg.By};
     auto ElapsedH = TesterH.calculate();
+#if MEASURE_NORMAL
     qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
+#endif
 #endif
 
     MMChildT MMult{Q, Cfg};
@@ -249,7 +251,7 @@ template <typename MMChildT> void test_sequence(int argc, char **argv) {
       qout.set(Cfg.Quiet);
     }
 
-#if defined(MEASURE_NORMAL) || defined(VERIFY)
+#if MEASURE_NORMAL || VERIFY
     Ty *HostData = TesterH.getref();
     Ty *GPUData = Tester.getref();
 
@@ -260,7 +262,7 @@ template <typename MMChildT> void test_sequence(int argc, char **argv) {
       dump_matrix(qout, "GPU result", GPUData, Cfg.Ax, Cfg.By);
     }
 
-#if defined(VERIFY)
+#if VERIFY
     // verification with host result
     for (int I = 0; I < Cfg.Ax * Cfg.By; ++I)
       if (HostData[I] != GPUData[I]) {

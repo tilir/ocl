@@ -156,13 +156,15 @@ public:
 template <typename ReductionChildT, typename Ty>
 ReductionTester<Ty> single_reduce_sequence(sycl::queue &Q, reduce::Config Cfg,
                                            Ty *Data, EBundleTy ExeBundle) {
-#if defined(MEASURE_NORMAL)
+#if MEASURE_NORMAL || VERIFY
   qout << "Calculating host" << std::endl;
   ReductionHost<Ty> ReductionHost{Q, ExeBundle}; // both args here unused
   ReductionTester<Ty> TesterH{ReductionHost, Data, Cfg};
   Ty ResultH;
   auto ElapsedH = TesterH.calculate(ResultH);
+#if MEASURE_NORMAL
   qout << "Measured host time: " << ElapsedH.first / msec_per_sec << std::endl;
+#endif
 #endif
 
   ReductionChildT Reduce{Q, ExeBundle, Cfg};
@@ -184,7 +186,7 @@ ReductionTester<Ty> single_reduce_sequence(sycl::queue &Q, reduce::Config Cfg,
     qout.set(Cfg.Quiet);
   }
 
-#if defined(MEASURE_NORMAL) && defined(VERIFY)
+#if VERIFY
   if (Result != ResultH) {
     qout << "Mismatch result: " << std::endl;
     qout << Result << " vs " << ResultH << std::endl;

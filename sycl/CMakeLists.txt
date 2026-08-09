@@ -59,6 +59,9 @@ if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
   message(FATAL_ERROR "This project requires Intel oneAPI icpx (selected: ${CMAKE_CXX_COMPILER}).")
 endif()
 
+option(MEASURE_NORMAL "Measure the reference host implementation" OFF)
+option(VERIFY "Verify device results against a reference result" OFF)
+
 if(USE_BOOST)
 set(Boost_USE_MULTITHREADED ON)
 endif()

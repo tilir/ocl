@@ -80,7 +80,7 @@ public:
     ProfInfo.push_back(EvtC);
 
 // host-side test that one vadd iteration is correct
-#ifdef VERIFY
+#if VERIFY
     // Host accessor (note get_access without params)
     auto A = bufferA.get_host_access(sycl::read_only);
     auto B = bufferB.get_host_access(sycl::read_only);

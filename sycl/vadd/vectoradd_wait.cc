@@ -75,7 +75,7 @@ public:
 #endif
 
     // host-side test that one vadd iteration is correct
-#ifdef VERIFY
+#if VERIFY
     for (int i = 0; i < Sz; ++i)
       if (CVec[i] != AVec[i] + BVec[i]) {
         std::cerr << "At index: " << i << ". ";

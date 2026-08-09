@@ -211,7 +211,7 @@ template <typename BitonicChildT> void test_sequence(int argc, char **argv) {
       visualize_seq(Tester.begin(), Tester.end(), qout);
     }
 
-#ifdef MEASURE_NORMAL
+#if MEASURE_NORMAL
     BitonicSortHost<Ty> BitonicSortH{Q}; // Q unused for this derived class
     BitonicSortTester<Ty> TesterH{BitonicSortH, Cfg};
     TesterH.assign(Tester.begin(), Tester.end());
@@ -231,13 +231,13 @@ template <typename BitonicChildT> void test_sequence(int argc, char **argv) {
       visualize_seq(Tester.begin(), Tester.end(), qout);
     }
 
-#ifdef VERIFY
+#if VERIFY
     if (!std::is_sorted(Tester.begin(), Tester.end())) {
       std::cerr << "Sorting failed\n";
       std::terminate();
     }
 // we may also check with host results
-#ifdef MEASURE_NORMAL
+#if MEASURE_NORMAL
     auto MisPoint =
         std::mismatch(TesterH.begin(), TesterH.end(), Tester.begin());
     if (MisPoint.first != TesterH.end()) {

@@ -210,12 +210,14 @@ void dump_hist(std::ostream &Os, std::string Name, const T *Data, int Sz) {
 template <typename HistChildT, typename Ty>
 HistogrammTester<Ty> single_hist_sequence(sycl::queue &Q, hist::Config Cfg,
                                           Ty *Data) {
-#if defined(MEASURE_NORMAL)
+#if MEASURE_NORMAL || VERIFY
   qout << "Calculating host" << std::endl;
   HistogrammHost<Ty> HistH{Q}; // Q unused for this derived class
   HistogrammTester<Ty> TesterH{HistH, Data, Cfg.Sz, Cfg.HistSz};
   auto ElapsedH = TesterH.calculate(Cfg);
+#if MEASURE_NORMAL
   qout << "Measured host time: " << ElapsedH.first / msec_per_sec << std::endl;
+#endif
   Ty *HostData = TesterH.dataBins();
   if (Cfg.Vis)
     dump_hist(qout, "Host result", HostData, Cfg.HistSz);
@@ -246,7 +248,7 @@ HistogrammTester<Ty> single_hist_sequence(sycl::queue &Q, hist::Config Cfg,
     dump_hist(qout, "GPU result", GPUData, Cfg.HistSz);
   }
 
-#if defined(MEASURE_NORMAL) && defined(VERIFY)
+#if VERIFY
   // verification with host result
   auto MisPoint = std::mismatch(HostData, HostData + Cfg.HistSz, GPUData);
   if (MisPoint.first != HostData + Cfg.HistSz) {

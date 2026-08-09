@@ -3,9 +3,6 @@
 // Generic code to test different variants of histogram
 // Avoiding tons of boilerplate otherwise
 //
-// Macros to control things:
-//  * inherited from testers.hpp: INORD...
-//
 // Options to control things:
 // -bsz=<bsz> : block size
 // -sz=<sz> : data size (in bsz-units)
@@ -76,6 +73,7 @@ constexpr int DEF_DETAILED = 0;
 constexpr int DEF_QUIET = 0;
 
 struct Config {
+  RuntimeConfig Runtime;
   bool Vis, Zero, Detailed, Quiet, WriteOutput;
   int Block, Sz, HistSz, GlobSz, LocSz, BWidth;
   std::string Image, OutputPath;
@@ -102,7 +100,10 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<int>("zero", DEF_ZEROOUT, "fill data with zeroes");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
   OptParser.template add<int>("quiet", DEF_QUIET, "detailed event view");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.Image = OptParser.template get<std::string>("img");
   Cfg.Block = OptParser.template get<int>("bsz");
@@ -216,18 +217,19 @@ void dump_hist(std::ostream &Os, std::string Name, const T *Data, int Sz) {
 template <typename HistChildT, typename Ty>
 HistogrammTester<Ty> single_hist_sequence(sycl::queue &Q, hist::Config Cfg,
                                           Ty *Data) {
-#if MEASURE_NORMAL || VERIFY
-  qout << "Calculating host" << std::endl;
-  HistogrammHost<Ty> HistH{Q}; // Q unused for this derived class
-  HistogrammTester<Ty> TesterH{HistH, Data, Cfg.Sz, Cfg.HistSz};
-  auto ElapsedH = TesterH.calculate(Cfg);
-#if MEASURE_NORMAL
-  qout << "Measured host time: " << ElapsedH.first / msec_per_sec << std::endl;
-#endif
-  Ty *HostData = TesterH.dataBins();
-  if (Cfg.Vis)
-    dump_hist(qout, "Host result", HostData, Cfg.HistSz);
-#endif
+  std::vector<Ty> HostData;
+  if (Cfg.Runtime.MeasureHost || Cfg.Runtime.Verify) {
+    qout << "Calculating host" << std::endl;
+    HistogrammHost<Ty> HistH{Q}; // Q unused by host implementation
+    HistogrammTester<Ty> TesterH{HistH, Data, Cfg.Sz, Cfg.HistSz};
+    auto ElapsedH = TesterH.calculate(Cfg);
+    if (Cfg.Runtime.MeasureHost)
+      qout << "Measured host time: " << ElapsedH.first / msec_per_sec
+           << std::endl;
+    HostData.assign(TesterH.beginBins(), TesterH.endBins());
+    if (Cfg.Vis)
+      dump_hist(qout, "Host result", HostData.data(), Cfg.HistSz);
+  }
 
   HistChildT Hist{Q, Cfg};
 
@@ -254,16 +256,17 @@ HistogrammTester<Ty> single_hist_sequence(sycl::queue &Q, hist::Config Cfg,
     dump_hist(qout, "GPU result", GPUData, Cfg.HistSz);
   }
 
-#if VERIFY
   // verification with host result
-  auto MisPoint = std::mismatch(HostData, HostData + Cfg.HistSz, GPUData);
-  if (MisPoint.first != HostData + Cfg.HistSz) {
-    ptrdiff_t I = MisPoint.first - HostData;
-    qout << "Mismatch at: " << I << std::endl;
-    qout << *MisPoint.first << " vs " << *MisPoint.second << std::endl;
-    throw std::runtime_error("Mismath");
+  if (Cfg.Runtime.Verify) {
+    auto MisPoint =
+        std::mismatch(HostData.begin(), HostData.end(), GPUData);
+    if (MisPoint.first != HostData.end()) {
+      ptrdiff_t I = std::distance(HostData.begin(), MisPoint.first);
+      qout << "Mismatch at: " << I << std::endl;
+      qout << *MisPoint.first << " vs " << *MisPoint.second << std::endl;
+      throw std::runtime_error("Mismatch");
+    }
   }
-#endif
   return Tester;
 }
 
@@ -321,7 +324,7 @@ template <typename HistChildT> void test_sequence(int argc, char **argv) {
     auto Cfg = hist::read_config(argc, argv);
     qout << "Welcome to histogram" << std::endl;
     dump_config_info(Cfg);
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     print_info(qout, Q.get_device());
 
     if (Cfg.Image.empty()) {

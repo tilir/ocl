@@ -57,19 +57,6 @@ public:
 
     ProfInfo.push_back(Evt);
 
-    // host-side test that one vadd iteration is correct
-#if VERIFY
-    auto A = BufferA.get_host_access(sycl::read_only);
-    auto B = BufferB.get_host_access(sycl::read_only);
-    auto C = BufferC.get_host_access(sycl::read_only);
-
-    for (int I = 0; I < Sz; ++I)
-      if (C[I] != A[I] + B[I]) {
-        std::cerr << "At index: " << I << ". ";
-        std::cerr << C[I] << " != " << A[I] + B[I] << "\n";
-        std::terminate();
-      }
-#endif // VERIFY
     return ProfInfo;
   }
 };

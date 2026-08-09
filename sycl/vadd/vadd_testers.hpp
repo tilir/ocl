@@ -3,9 +3,6 @@
 // Generic code to test different variants of vector add
 // Avoiding tons of boilerplate otherwise
 //
-// Macros to control things:
-//  * inherited from testers.hpp: MEASURE_NORMAL, INORD...
-//
 //------------------------------------------------------------------------------
 //
 // This file is licensed after LGPL v3
@@ -43,6 +40,7 @@ constexpr int DEF_DETAILED = 0;
 constexpr int DEF_QUIET = 0;
 
 struct Config {
+  RuntimeConfig Runtime;
   bool Detailed, Quiet = false;
   int Bsz, Size, NReps;
 };
@@ -57,7 +55,10 @@ inline Config read_config(int argc, char **argv) {
                               "number of repetitions in tester loop");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.Bsz = OptParser.template get<int>("bsz");
   Cfg.Size = OptParser.template get<int>("size") * Cfg.Bsz;
@@ -85,6 +86,13 @@ public:
   VectorAdd(sycl::queue &DeviceQueue) : DeviceQueue_(DeviceQueue) {}
   virtual EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
                               size_t Sz) = 0;
+  virtual bool verify(T const *AVec, T const *BVec, T const *CVec,
+                      size_t Sz) const {
+    for (size_t I = 0; I < Sz; ++I)
+      if (CVec[I] != AVec[I] + BVec[I])
+        return false;
+    return true;
+  }
   sycl::queue &Queue() { return DeviceQueue_; }
   const sycl::queue &Queue() const { return DeviceQueue_; }
   virtual ~VectorAdd() {}
@@ -106,10 +114,19 @@ template <typename T> class VectorAddTester {
   Timer Timer_;
   unsigned Sz_;
   unsigned Rep_;
+  bool Verify_;
+
+  unsigned long long run(const T *A, const T *B, T *C) {
+    auto Events = Vadder_(A, B, C, Sz_);
+    auto EventTiming = getTime(Events);
+    if (Verify_ && !Vadder_.verify(A, B, C, Sz_))
+      throw std::runtime_error("Vector addition verification failed");
+    return EventTiming;
+  }
 
 public:
-  VectorAddTester(VectorAdd<T> &Vadder, int Sz, int Rep)
-      : Vadder_(Vadder), Sz_(Sz), Rep_(Rep) {
+  VectorAddTester(VectorAdd<T> &Vadder, int Sz, int Rep, bool Verify = false)
+      : Vadder_(Vadder), Sz_(Sz), Rep_(Rep), Verify_(Verify) {
     A_.resize(Sz_);
     B_.resize(Sz_);
     C_.resize(Sz_);
@@ -134,13 +151,9 @@ public:
     Timer_.start();
     // loop
     for (int i = 0; i < Rep_; ++i) {
-      EvtRet_t Ret;
-      Ret = Vadder_(A_.data(), B_.data(), C_.data(), Sz_);
-      EvtTiming += getTime(Ret);
-      Ret = Vadder_(B_.data(), C_.data(), A_.data(), Sz_);
-      EvtTiming += getTime(Ret);
-      Ret = Vadder_(C_.data(), A_.data(), B_.data(), Sz_);
-      EvtTiming += getTime(Ret);
+      EvtTiming += run(A_.data(), B_.data(), C_.data());
+      EvtTiming += run(B_.data(), C_.data(), A_.data());
+      EvtTiming += run(C_.data(), A_.data(), B_.data());
     }
     Timer_.stop();
     return {Timer_.elapsed(), EvtTiming};
@@ -153,20 +166,20 @@ template <typename VaddChildT> void test_sequence(int argc, char **argv) {
     qout << "Welcome to vector addition"
          << "\n";
     dump_config_info(Cfg);
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     print_info(qout, Q.get_device());
 
-#if MEASURE_NORMAL
-    VectorAddHost<int> VaddH{Q}; // Q unused for this derived class
-    VectorAddTester<int> TesterH{VaddH, Cfg.Size, Cfg.NReps};
-    TesterH.initialize();
-    auto ElapsedH = TesterH.calculate();
-    qout << "Measured host time: " << ElapsedH.first << "\n";
-#endif
+    if (Cfg.Runtime.MeasureHost) {
+      VectorAddHost<int> VaddH{Q}; // Q unused by host implementation
+      VectorAddTester<int> TesterH{VaddH, Cfg.Size, Cfg.NReps};
+      TesterH.initialize();
+      auto ElapsedH = TesterH.calculate();
+      qout << "Measured host time: " << ElapsedH.first << "\n";
+    }
 
     VaddChildT Vadd{Q};
-    VectorAddTester<typename VaddChildT::type> Tester{Vadd, Cfg.Size,
-                                                      Cfg.NReps};
+    VectorAddTester<typename VaddChildT::type> Tester{
+        Vadd, Cfg.Size, Cfg.NReps, Cfg.Runtime.Verify};
 
     qout << "Initializing"
          << "\n";

@@ -3,9 +3,6 @@
 // Generic code to test different variants of image rotateing
 // Avoiding tons of boilerplate otherwise
 //
-// Macros to control things:
-//  * inherited from testers.hpp: INORD...
-//
 // Options to control things:
 // -img=<image> : path to image
 // -randboxes=<sz> : random boxes image sz x sz
@@ -72,6 +69,7 @@ constexpr int NBOXES = 30;
 constexpr int AMT_STEP = 1;
 
 struct Config {
+  RuntimeConfig Runtime;
   bool RandImage, Detailed, WriteOutput, Quiet;
   int RandImSz, LocSz;
   float Theta;
@@ -93,7 +91,10 @@ inline Config read_config(int argc, char **argv) {
                                       "result image path");
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.ImagePath = OptParser.template get<std::string>("img");
   Cfg.RandImage = OptParser.exists("randboxes");
@@ -246,7 +247,7 @@ template <typename RotateChildT> void test_sequence(int argc, char **argv) {
     auto Cfg = rotate::read_config(argc, argv);
     qout << "Welcome to image rotateing!\n";
     dump_config_info(Cfg);
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     print_info(qout, Q.get_device());
 
     auto Image = rotate::init_image(Cfg);
@@ -258,13 +259,13 @@ template <typename RotateChildT> void test_sequence(int argc, char **argv) {
 
     rotate::check_device_props(Q.get_device(), Cfg);
 
-#if defined(MEASURE_NORMAL)
-    qout << "Calculating host\n";
-    RotateHost RotateHost{Q}; // arg unused
-    RotateTester TesterH{RotateHost, Cfg, ImW, ImH};
-    auto ElapsedH = TesterH.calculate(SrcBuffer.data(), Cfg.Theta);
-    qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
-#endif
+    if (Cfg.Runtime.MeasureHost) {
+      qout << "Calculating host\n";
+      RotateHost RotateHost{Q}; // argument unused by host implementation
+      RotateTester TesterH{RotateHost, Cfg, ImW, ImH};
+      auto ElapsedH = TesterH.calculate(SrcBuffer.data(), Cfg.Theta);
+      qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
+    }
 
     RotateChildT RotateGPU{Q, Cfg};
     RotateTester Tester{RotateGPU, Cfg, ImW, ImH};
@@ -281,11 +282,8 @@ template <typename RotateChildT> void test_sequence(int argc, char **argv) {
       qout.set(Cfg.Quiet);
     }
 
-#if defined(MEASURE_NORMAL) && defined(VERIFY)
-    // Do we need formal verification here? Is it even possible?
-    // What worries me a lot: we are interpolating on GPU with sampler, so
-    // pixel-to-pixel we may have different picture, which is fine.
-#endif
+    // Pixel-to-pixel verification is not available for the sampler path:
+    // interpolation may legitimately differ from the host implementation.
 
     if (Cfg.WriteOutput) {
       auto Result = result_image(Tester.data(), ImW, ImH);

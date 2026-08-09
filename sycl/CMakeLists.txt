@@ -9,12 +9,9 @@ cmake_minimum_required(VERSION 3.18)
 # provide a complete view of the supported configuration surface.
 option(BUILD_HOST_TESTS "Build queue-free GoogleTest unit tests" OFF)
 option(DUMP_SPIRV "Build device-only SPIR-V modules" OFF)
-option(INORD "Create in-order SYCL queues" OFF)
-option(MEASURE_NORMAL "Measure the reference host implementation" OFF)
 option(USE_BOOST "Use Boost.Program_options for command-line parsing" OFF)
 option(USE_CIMG "Build CImg-dependent examples" OFF)
 option(USE_MKL "Build oneMKL-dependent kernels" OFF)
-option(VERIFY "Verify device results against a reference result" OFF)
 
 # Toolchains must be selected before project() initializes the compiler.
 include(cmake/toolchain.cmake)

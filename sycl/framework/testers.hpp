@@ -31,6 +31,29 @@
 
 namespace sycltesters {
 
+struct RuntimeConfig {
+  bool Verify = false;
+  bool MeasureHost = false;
+  bool InOrder = false;
+};
+
+template <typename ParserT> void add_runtime_options(ParserT &Parser) {
+  Parser.template add<int>("verify", 0,
+                           "verify device results against a host reference");
+  Parser.template add<int>("measure-host", 0,
+                           "execute and time the host reference");
+  Parser.template add<int>("in-order", 0, "create an in-order SYCL queue");
+}
+
+template <typename ParserT>
+RuntimeConfig read_runtime_config(const ParserT &Parser) {
+  RuntimeConfig Config;
+  Config.Verify = Parser.exists("verify");
+  Config.MeasureHost = Parser.exists("measure-host");
+  Config.InOrder = Parser.exists("in-order");
+  return Config;
+}
+
 template <typename OsTy> OsTy &print_info(OsTy &Os, sycl::device D) {
   auto Name = D.template get_info<info::device::name>();
   auto Version = D.template get_info<info::device::version>();
@@ -43,21 +66,21 @@ template <typename OsTy> OsTy &print_info(OsTy &Os, sycl::device D) {
   return Os;
 }
 
-inline sycl::queue set_queue() {
+inline sycl::queue set_queue(const RuntimeConfig &Config) {
   auto Exception_handler = [](sycl::exception_list e_list) {
     for (std::exception_ptr const &e : e_list)
       std::rethrow_exception(e);
   };
 
-#ifdef INORD
-  sycl::property_list PropList{sycl::property::queue::in_order(),
-                               sycl::property::queue::enable_profiling()};
-#else
-  sycl::property_list PropList{sycl::property::queue::enable_profiling()};
-#endif
-
   // use env "SYCL_DEVICE_FILTER=cpu" to run on host
-  sycl::queue Q{sycl::default_selector_v, Exception_handler, PropList};
+  sycl::queue Q = Config.InOrder
+                      ? sycl::queue{sycl::default_selector_v,
+                                    Exception_handler,
+                                    {sycl::property::queue::in_order(),
+                                     sycl::property::queue::enable_profiling()}}
+                      : sycl::queue{sycl::default_selector_v,
+                                    Exception_handler,
+                                    {sycl::property::queue::enable_profiling()}};
   const bool IsInOrder =
       Q.has_property<sycl::property::queue::in_order>();
   qout << "Queue ordering: " << (IsInOrder ? "in-order" : "out-of-order")

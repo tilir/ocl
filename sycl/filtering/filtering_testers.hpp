@@ -3,9 +3,6 @@
 // Generic code to test different variants of image filtering
 // Avoiding tons of boilerplate otherwise
 //
-// Macros to control things:
-//  * inherited from testers.hpp: INORD...
-//
 // Options to control things:
 // -img=<image> : path to image
 // -randboxes=<sz> : random boxes image sz x sz
@@ -81,6 +78,7 @@ constexpr int MAXVAL = 16;
 constexpr int NBOXES = 30;
 
 struct Config {
+  RuntimeConfig Runtime;
   bool Detailed, RandImage = false, RandFilter = false, WriteOutput = true,
                  Quiet = false, LocOverflow = false;
   int LocSz, RandImSz, RandFiltSz;
@@ -104,7 +102,10 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<std::string>("output", "filtering-output.jpg",
                                       "result image path");
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.ImagePath = OptParser.template get<std::string>("img");
   Cfg.FilterPath = OptParser.template get<std::string>("filt");
@@ -297,13 +298,16 @@ FilterTester single_filter_sequence(sycl::queue &Q, filter::Config Cfg,
                                     sycl::float4 *SrcData, int ImW, int ImH,
                                     drawer::Filter &Filt) {
 
-#if defined(MEASURE_NORMAL)
-  qout << "Calculating host\n";
-  FilterHost FilterHost{Q}; // arg unused
-  FilterTester TesterH{FilterHost, Cfg, ImW, ImH};
-  auto ElapsedH = TesterH.calculate(SrcData, Filt);
-  qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
-#endif
+  std::vector<sycl::float4> HostData;
+  if (Cfg.Runtime.MeasureHost || Cfg.Runtime.Verify) {
+    qout << "Calculating host\n";
+    FilterHost FilterHost{Q}; // argument unused by host implementation
+    FilterTester TesterH{FilterHost, Cfg, ImW, ImH};
+    auto ElapsedH = TesterH.calculate(SrcData, Filt);
+    if (Cfg.Runtime.MeasureHost)
+      qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
+    HostData.assign(TesterH.data(), TesterH.data() + ImW * ImH);
+  }
 
   FilterChildT FilterGPU{Q, Cfg};
   FilterTester Tester{FilterGPU, Cfg, ImW, ImH};
@@ -320,23 +324,22 @@ FilterTester single_filter_sequence(sycl::queue &Q, filter::Config Cfg,
     qout.set(Cfg.Quiet);
   }
 
-#if defined(MEASURE_NORMAL) && defined(VERIFY)
-  auto *DataH = TesterH.data();
-  auto *DataG = Tester.data();
-  for (int Row = 0; Row < ImH; ++Row)
-    for (int Column = 0; Column < ImW; ++Column) {
-      sycl::float4 H = DataH[Row * ImW + Column];
-      sycl::float4 G = DataG[Row * ImW + Column];
-      if (!sycl::all(H - G < 0.0001f)) {
-        qout << "Mismatch at: (" << Column << ", " << Row << ")\n";
-        qout << "Host: [" << H[0] << ", " << H[1] << ", " << H[2] << ", "
-             << H[3] << "]\n";
-        qout << "GPU: [" << G[0] << ", " << G[1] << ", " << G[2] << ", " << G[3]
-             << "]\n";
-        throw std::runtime_error("Mismath");
+  if (Cfg.Runtime.Verify) {
+    auto *DataG = Tester.data();
+    for (int Row = 0; Row < ImH; ++Row)
+      for (int Column = 0; Column < ImW; ++Column) {
+        sycl::float4 H = HostData[Row * ImW + Column];
+        sycl::float4 G = DataG[Row * ImW + Column];
+        if (!sycl::all(sycl::fabs(H - G) < 0.0001f)) {
+          qout << "Mismatch at: (" << Column << ", " << Row << ")\n";
+          qout << "Host: [" << H[0] << ", " << H[1] << ", " << H[2] << ", "
+               << H[3] << "]\n";
+          qout << "GPU: [" << G[0] << ", " << G[1] << ", " << G[2] << ", "
+               << G[3] << "]\n";
+          throw std::runtime_error("Mismatch");
+        }
       }
-    }
-#endif
+  }
   return Tester;
 }
 
@@ -345,7 +348,7 @@ template <typename FilterChildT> void test_sequence(int argc, char **argv) {
     auto Cfg = filter::read_config(argc, argv);
     qout << "Welcome to image filtering!\n";
     dump_config_info(Cfg);
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     print_info(qout, Q.get_device());
 
     auto Image = filter::init_image(Cfg);

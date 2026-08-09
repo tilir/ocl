@@ -3,9 +3,6 @@
 // Generic code to test different variants of image boolmachineing
 // Avoiding tons of boilerplate otherwise
 //
-// Macros to control things:
-//  * inherited from testers.hpp: INORD...
-//
 // Options to control things:
 // -imw=<width>
 // -imh=<height>
@@ -92,6 +89,7 @@ enum class Starting {
 };
 
 struct Config {
+  RuntimeConfig Runtime;
   bool RandMachine, Detailed, WriteOutput, Quiet, LocOverflow = false;
   int LocSz, ImW, ImH;
   std::string BoolMachinePath, ImagePath, OutputPath;
@@ -117,7 +115,10 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<std::string>("output", "boolmachine-output.jpg",
                                       "result image path");
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.ImW = OptParser.template get<int>("imw");
   Cfg.ImH = OptParser.template get<int>("imh");
@@ -400,19 +401,19 @@ void test_sequence(int argc, char **argv) {
     auto Cfg = boolmachine::read_config(argc, argv);
     qout << "Welcome to image boolmachineing!\n";
     dump_config_info(Cfg);
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     print_info(qout, Q.get_device());
 
     boolmachine::BoolMachineTy BM = boolmachine::init_boolmachine(Cfg);
     boolmachine::check_device_props(Q.get_device(), Cfg, BM);
 
-#if defined(MEASURE_NORMAL)
-    qout << "Calculating host\n";
-    BoolMachineHost BoolMachineHost{Q}; // arg unused
-    BoolMachineTester TesterH{BoolMachineHost, Cfg};
-    auto ElapsedH = TesterH.calculate(BM);
-    qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
-#endif
+    if (Cfg.Runtime.MeasureHost) {
+      qout << "Calculating host\n";
+      BoolMachineHost BoolMachineHost{Q}; // argument unused by host implementation
+      BoolMachineTester TesterH{BoolMachineHost, Cfg};
+      auto ElapsedH = TesterH.calculate(BM);
+      qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
+    }
 
     BoolMachineChildT BoolMachineGPU{Q, Cfg};
     BoolMachineTester Tester{BoolMachineGPU, Cfg};
@@ -429,9 +430,6 @@ void test_sequence(int argc, char **argv) {
       qout.set(Cfg.Quiet);
     }
 
-#if defined(MEASURE_NORMAL) && defined(VERIFY)
-// TODO: check here
-#endif
 
     if (Cfg.WriteOutput) {
       auto Result = Tester.result_image();

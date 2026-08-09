@@ -76,15 +76,6 @@ public:
     std::cout << C[0] << std::endl;
 #endif
 
-    // host-side test that one vadd iteration is correct
-#if VERIFY
-    for (int i = 0; i < Sz; ++i)
-      if (CVec[i] != AVec[i] + BVec[i]) {
-        std::cerr << "At index: " << i << ". ";
-        std::cerr << CVec[i] << " != " << AVec[i] + BVec[i] << "\n";
-        abort();
-      }
-#endif
     sycl::free(A, DeviceQueue);
     sycl::free(B, DeviceQueue);
     sycl::free(C, DeviceQueue);

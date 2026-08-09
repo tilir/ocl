@@ -59,15 +59,6 @@ public:
     // copy back
     std::copy(C, C + Sz, CVec);
 
-// host-side test that one vadd iteration is correct
-#if VERIFY
-    for (int i = 0; i < Sz; ++i)
-      if (CVec[i] != AVec[i] + BVec[i]) {
-        std::cerr << "At index: " << i << ". ";
-        std::cerr << CVec[i] << " != " << AVec[i] + BVec[i] << "\n";
-        abort();
-      }
-#endif
 
 #ifndef FORGET_FREE
     sycl::free(A, DeviceQueue);

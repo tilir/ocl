@@ -4,14 +4,12 @@
 // Avoiding tons of boilerplate otherwise
 //
 // Macros to control things:
-//  * inherited from testers.hpp: INORD...
-//  -DMEASURE_NORMAL : measure with normal host code
 //  -DMULT_INEFF : in host code, not transpose matrix first for cache effects
 //
 // Options to control things:
 // -ax=<n>, -ay=<m>, -by=<k> : matrix sizes
 // -lsz=<l> : amount of local address space
-// -vis : visualize matrices (use wisely) available only in measure_normal
+// -vis : visualize matrices (use wisely)
 // -quiet : quiet mode (say for gnuplot stuff), output only GPU time or errors
 //
 //------------------------------------------------------------------------------
@@ -51,6 +49,7 @@ namespace sycltesters {
 
 namespace sgemm {
 struct Config {
+  RuntimeConfig Runtime;
   size_t Ax, Ay, By, Block;
   unsigned Lsz;
   bool Vis = false, Quiet = false;
@@ -71,7 +70,10 @@ inline Config read_config(int argc, char **argv) {
                               "size of block (matrix size multiple)");
   OptParser.template add<int>("vis", 0, "visualize matrices");
   OptParser.template add<int>("quiet", 0, "quiet mode for bulk runs");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.Block = OptParser.template get<int>("bsz");
   Cfg.Ax = OptParser.template get<int>("ax") * Cfg.Block;
@@ -193,7 +195,7 @@ template <typename MMChildT> void test_sequence(int argc, char **argv) {
     qout << "Welcome to matrix multiplication" << std::endl;
     sgemm::dump_config_info(Cfg);
 
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     print_info(qout, Q.get_device());
 
     qout << "Initializing" << std::endl;
@@ -202,16 +204,18 @@ template <typename MMChildT> void test_sequence(int argc, char **argv) {
     rand_initialize(A.data(), A.size(), MINF, MAXF);
     rand_initialize(B.data(), B.size(), MINF, MAXF);
 
-#if MEASURE_NORMAL || VERIFY
-    qout << "Calculating host" << std::endl;
-    MatrixMultHost<Ty> MMultH{Q}; // Q unused for this derived class
-    MatrixMultTester<Ty> TesterH{MMultH, A.data(), B.data(),
-                                 Cfg.Ax, Cfg.Ay,   Cfg.By};
-    auto ElapsedH = TesterH.calculate();
-#if MEASURE_NORMAL
-    qout << "Measured host time: " << ElapsedH.first / msec_per_sec << "\n";
-#endif
-#endif
+    std::vector<Ty> HostData;
+    if (Cfg.Runtime.MeasureHost || Cfg.Runtime.Verify) {
+      qout << "Calculating host" << std::endl;
+      MatrixMultHost<Ty> MMultH{Q}; // Q unused by host implementation
+      MatrixMultTester<Ty> TesterH{MMultH, A.data(), B.data(),
+                                   Cfg.Ax, Cfg.Ay, Cfg.By};
+      auto ElapsedH = TesterH.calculate();
+      if (Cfg.Runtime.MeasureHost)
+        qout << "Measured host time: " << ElapsedH.first / msec_per_sec
+             << "\n";
+      HostData.assign(TesterH.getref(), TesterH.getref() + Cfg.Ax * Cfg.By);
+    }
 
     MMChildT MMult{Q, Cfg};
 
@@ -233,27 +237,24 @@ template <typename MMChildT> void test_sequence(int argc, char **argv) {
       qout.set(Cfg.Quiet);
     }
 
-#if MEASURE_NORMAL || VERIFY
-    Ty *HostData = TesterH.getref();
     Ty *GPUData = Tester.getref();
 
     if (Cfg.Vis) {
       dump_matrix(qout, "A", Tester.getA(), Cfg.Ax, Cfg.Ay);
       dump_matrix(qout, "B", Tester.getB(), Cfg.Ay, Cfg.By);
-      dump_matrix(qout, "Host result", HostData, Cfg.Ax, Cfg.By);
+      if (!HostData.empty())
+        dump_matrix(qout, "Host result", HostData.data(), Cfg.Ax, Cfg.By);
       dump_matrix(qout, "GPU result", GPUData, Cfg.Ax, Cfg.By);
     }
 
-#if VERIFY
     // verification with host result
-    for (int I = 0; I < Cfg.Ax * Cfg.By; ++I)
-      if (HostData[I] != GPUData[I]) {
+    if (Cfg.Runtime.Verify)
+      for (int I = 0; I < Cfg.Ax * Cfg.By; ++I)
+        if (HostData[I] != GPUData[I]) {
         std::cerr << "Mismatch at: " << I << std::endl;
         std::cerr << HostData[I] << " vs " << GPUData[I] << std::endl;
         std::terminate();
       }
-#endif // VERIFY
-#endif // MEASURE_NORMAL || VERIFY
   } catch (sycl::exception const &err) {
     std::cerr << "SYCL ERROR: " << err.what() << "\n";
     abort();

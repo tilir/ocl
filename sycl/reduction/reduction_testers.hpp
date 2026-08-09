@@ -3,9 +3,6 @@
 // Generic code to test different variants of reduction
 // Avoiding tons of boilerplate otherwise
 //
-// Macros to control things:
-//  * inherited from testers.hpp: INORD...
-//
 // Options to control things:
 // -bsz=<bsz> : block size
 // -sz=<sz> : data size (in bsz-units)
@@ -58,6 +55,7 @@ constexpr int DEF_DETAILED = 0;
 constexpr int DEF_QUIET = 0;
 
 struct Config {
+  RuntimeConfig Runtime;
   bool ValExists, Detailed, Quiet;
   int Block, Sz, GlobSz, LocSz, Val;
 };
@@ -74,7 +72,10 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<int>("val", DEF_VAL, "fill data with given value");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
   OptParser.template add<int>("quiet", DEF_QUIET, "detailed event view");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.Block = OptParser.template get<int>("bsz");
   Cfg.Sz = OptParser.template get<int>("sz") * Cfg.Block;
@@ -157,16 +158,16 @@ public:
 template <typename ReductionChildT, typename Ty>
 ReductionTester<Ty> single_reduce_sequence(sycl::queue &Q, reduce::Config Cfg,
                                            Ty *Data, EBundleTy ExeBundle) {
-#if MEASURE_NORMAL || VERIFY
-  qout << "Calculating host" << std::endl;
-  ReductionHost<Ty> ReductionHost{Q, ExeBundle}; // both args here unused
-  ReductionTester<Ty> TesterH{ReductionHost, Data, Cfg};
-  Ty ResultH;
-  auto ElapsedH = TesterH.calculate(ResultH);
-#if MEASURE_NORMAL
-  qout << "Measured host time: " << ElapsedH.first / msec_per_sec << std::endl;
-#endif
-#endif
+  Ty ResultH{};
+  if (Cfg.Runtime.MeasureHost || Cfg.Runtime.Verify) {
+    qout << "Calculating host" << std::endl;
+    ReductionHost<Ty> ReductionHost{Q, ExeBundle}; // arguments unused by host
+    ReductionTester<Ty> TesterH{ReductionHost, Data, Cfg};
+    auto ElapsedH = TesterH.calculate(ResultH);
+    if (Cfg.Runtime.MeasureHost)
+      qout << "Measured host time: " << ElapsedH.first / msec_per_sec
+           << std::endl;
+  }
 
   ReductionChildT Reduce{Q, ExeBundle, Cfg};
 
@@ -187,13 +188,11 @@ ReductionTester<Ty> single_reduce_sequence(sycl::queue &Q, reduce::Config Cfg,
     qout.set(Cfg.Quiet);
   }
 
-#if VERIFY
-  if (Result != ResultH) {
+  if (Cfg.Runtime.Verify && Result != ResultH) {
     qout << "Mismatch result: " << std::endl;
     qout << Result << " vs " << ResultH << std::endl;
     std::terminate();
   }
-#endif
   return Tester;
 }
 
@@ -204,7 +203,7 @@ void test_sequence(int argc, char **argv, sycl::kernel_id kid) {
     using Ty = typename ReductionChildT::type;
     qout << "Welcome to reduction" << std::endl;
     reduce::dump_config_info(Cfg);
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     print_info(qout, Q.get_device());
 
     IBundleTy SrcBundle = sycl::get_kernel_bundle<sycl::bundle_state::input>(

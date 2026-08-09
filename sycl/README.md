@@ -42,12 +42,8 @@ ctest --test-dir build --output-on-failure
 The basic build does not require optional third-party libraries. The following
 tested options default to `OFF`:
 
-- `VERIFY`: compare device results with reference results. Reference host code
-  is executed when verification requires it.
-- `MEASURE_NORMAL`: execute and time the reference host implementations.
 - `USE_MKL`: build the oneMKL matrix-multiplication targets. This requires an
   installed oneMKL package and a sourced oneAPI environment.
-- `INORD`: create in-order SYCL queues for all targets.
 - `BUILD_HOST_TESTS`: build the queue-free GoogleTest unit tests. This requires
   a discoverable GoogleTest CMake package.
 - `USE_CIMG`: build the headless image-processing examples. This uses the
@@ -57,15 +53,18 @@ tested options default to `OFF`:
 - `DUMP_SPIRV`: compile an additional device-only SPIR-V module for every SYCL
   target and write the modules under the build directory's `dumps` folder.
 
-Options can be combined. For example, a verified build that also measures the
-host reference implementations is configured with:
+Verification, host-reference measurement, and queue ordering are runtime
+settings, so they do not require separate build directories. Every example
+accepts these flags:
+
+- `-verify`: compare device results with a host reference where supported;
+- `-measure-host`: execute and time the host reference;
+- `-in-order`: create an in-order SYCL queue.
+
+For example:
 
 ```sh
-cmake -S . -B build-verify \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DVERIFY=ON \
-  -DMEASURE_NORMAL=ON
-cmake --build build-verify --parallel
+./build/sgemm/matmult_local -verify -measure-host -in-order
 ```
 
 To build executables and device-only SPIR-V modules together:
@@ -84,19 +83,8 @@ can be requested with its `<target>_SPV` build target, for example:
 cmake --build build-spirv --target vectoradd_SPV
 ```
 
-To create in-order queues in every example:
-
-```sh
-cmake -S . -B build-inorder \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DINORD=ON
-cmake --build build-inorder --parallel
-```
-
 Non-quiet runs report `Queue ordering: in-order` or `out-of-order` after the
-queue is constructed. The `vectoradd_inord` and `vectoradd_inord_nowait`
-targets remain dedicated in-order experiments even when the global option is
-off.
+queue is constructed.
 
 To build the oneMKL examples:
 

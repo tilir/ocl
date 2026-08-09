@@ -17,10 +17,8 @@ endforeach()
 
 # special parameters
 buildv(vectoradd_hostmem vectoradd_sharedmem.cc "HOST_ALLOC=1")
-buildv(vectoradd_inord vectoradd_wait.cc "INORD=1")
 # excluded from testing:
 buildv(vectoradd_nowait vectoradd_wait.cc "NOWAIT=1")
-buildv(vectoradd_inord_nowait vectoradd_wait.cc "NOWAIT=1" "INORD=1")
 
 set(TESTING
   vectoradd
@@ -28,7 +26,6 @@ set(TESTING
   vectoradd_devicemem
   vectoradd_sharedmem
   vectoradd_hostmem
-  vectoradd_inord
   vectoradd_wait 
 )
 
@@ -37,5 +34,9 @@ set(TESTING
 
 foreach(KERNEL ${TESTING})
   add_test(NAME ${KERNEL}_run
-           COMMAND ${CMAKE_CURRENT_BINARY_DIR}/${KERNEL} -quiet)
+           COMMAND ${CMAKE_CURRENT_BINARY_DIR}/${KERNEL} -quiet -verify)
 endforeach()
+
+add_test(NAME vectoradd_wait_in_order_run
+         COMMAND ${CMAKE_CURRENT_BINARY_DIR}/vectoradd_wait
+                 -quiet -verify -in-order)

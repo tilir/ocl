@@ -79,21 +79,15 @@ public:
     });
     ProfInfo.push_back(EvtC);
 
-// host-side test that one vadd iteration is correct
-#if VERIFY
-    // Host accessor (note get_access without params)
-    auto A = bufferA.get_host_access(sycl::read_only);
-    auto B = bufferB.get_host_access(sycl::read_only);
-    auto C = bufferC.get_host_access(sycl::read_only);
-
-    for (int i = 0; i < Sz; ++i)
-      if (C[i] != 19 * A[i] + 26 * B[i]) {
-        std::cerr << "At index: " << i << ". ";
-        std::cerr << C[i] << " != " << 2 * (A[i] + B[i]) << "\n";
-        abort();
-      }
-#endif
     return ProfInfo;
+  }
+
+  bool verify(T const *AVec, T const *BVec, T const *CVec,
+              size_t Sz) const override {
+    for (size_t I = 0; I < Sz; ++I)
+      if (CVec[I] != 19 * AVec[I] + 26 * BVec[I])
+        return false;
+    return true;
   }
 };
 

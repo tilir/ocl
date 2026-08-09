@@ -4,7 +4,6 @@
 // Avoiding tons of boilerplate otherwise
 //
 // Macros to control things:
-//  * inherited from testers.hpp: INORD...
 //  -DCHECK_BITONIC_CPU : check against bitonic sort CPU code
 //
 //------------------------------------------------------------------------------
@@ -44,6 +43,7 @@ namespace sycltesters {
 
 namespace bitonicsort {
 struct Config {
+  RuntimeConfig Runtime;
   std::string FileName;
   unsigned Size, LocSz;
   bool Vis = false, Quiet = false, Detailed = false, Definit = false,
@@ -64,7 +64,10 @@ inline Config read_config(int argc, char **argv) {
                                       "initialize from given file");
   OptParser.template add<int>("verbose", 0,
                               "really verbose mode: after each step");
+  add_runtime_options(OptParser);
   OptParser.parse(argc, argv);
+
+  Cfg.Runtime = read_runtime_config(OptParser);
 
   Cfg.Size = OptParser.template get<int>("size");
   Cfg.LocSz = OptParser.template get<int>("lsz");
@@ -195,7 +198,7 @@ public:
 template <typename BitonicChildT> void test_sequence(int argc, char **argv) {
   try {
     auto Cfg = bitonicsort::read_config(argc, argv);
-    auto Q = set_queue();
+    auto Q = set_queue(Cfg.Runtime);
     qout << "Welcome to bitonic sort\n";
     qout << "Using vector size = " << (1 << Cfg.Size) << "\n";
     print_info(qout, Q.get_device());
@@ -212,17 +215,17 @@ template <typename BitonicChildT> void test_sequence(int argc, char **argv) {
       visualize_seq(Tester.begin(), Tester.end(), qout);
     }
 
-#if MEASURE_NORMAL
-    BitonicSortHost<Ty> BitonicSortH{Q}; // Q unused for this derived class
-    BitonicSortTester<Ty> TesterH{BitonicSortH, Cfg};
-    TesterH.assign(Tester.begin(), Tester.end());
-    auto ElapsedH = TesterH.calculate();
-    qout << "Measured host time: " << ElapsedH.first << "\n";
-    if (Cfg.Vis) {
-      qout << "After sort (host):\n";
-      visualize_seq(TesterH.begin(), TesterH.end(), qout);
+    if (Cfg.Runtime.MeasureHost) {
+      BitonicSortHost<Ty> BitonicSortH{Q}; // Q unused by host implementation
+      BitonicSortTester<Ty> TesterH{BitonicSortH, Cfg};
+      TesterH.assign(Tester.begin(), Tester.end());
+      auto ElapsedH = TesterH.calculate();
+      qout << "Measured host time: " << ElapsedH.first << "\n";
+      if (Cfg.Vis) {
+        qout << "After sort (host):\n";
+        visualize_seq(TesterH.begin(), TesterH.end(), qout);
+      }
     }
-#endif
 
     qout << "Calculating\n";
     auto Elapsed = Tester.calculate();
@@ -232,23 +235,11 @@ template <typename BitonicChildT> void test_sequence(int argc, char **argv) {
       visualize_seq(Tester.begin(), Tester.end(), qout);
     }
 
-#if VERIFY
-    if (!std::is_sorted(Tester.begin(), Tester.end())) {
+    if (Cfg.Runtime.Verify &&
+        !std::is_sorted(Tester.begin(), Tester.end())) {
       std::cerr << "Sorting failed\n";
       std::terminate();
     }
-// we may also check with host results
-#if MEASURE_NORMAL
-    auto MisPoint =
-        std::mismatch(TesterH.begin(), TesterH.end(), Tester.begin());
-    if (MisPoint.first != TesterH.end()) {
-      ptrdiff_t I = std::distance(MisPoint.first, TesterH.begin());
-      std::cerr << "Mismatch at: " << I << std::endl;
-      std::cerr << *MisPoint.first << " vs " << *MisPoint.second << std::endl;
-      throw std::runtime_error("Mismath");
-    }
-#endif
-#endif
     qout << "Measured time: " << Elapsed.first / msec_per_sec << "\n";
 
     auto ExecTime = Elapsed.second / nsec_per_sec;

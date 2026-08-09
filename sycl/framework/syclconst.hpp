@@ -21,7 +21,6 @@ constexpr auto sycl_atomic = sycl::access::mode::atomic;
 
 // targets for accessors
 constexpr auto sycl_global = sycl::access::target::device;
-constexpr auto sycl_local = sycl::access::target::local;
 constexpr auto sycl_constant = sycl::access::target::device;
 constexpr auto sycl_image = sycl::access::target::image;
 

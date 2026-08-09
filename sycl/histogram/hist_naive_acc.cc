@@ -54,12 +54,12 @@ public:
 
     auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
       auto Data = BufferData.template get_access<sycl_read>(Cgh);
-      auto Bins = BufferBins.template get_access<sycl_atomic>(Cgh);
+      auto Bins = BufferBins.template get_access<sycl_read_write>(Cgh);
 
       auto KernHist = [=](sycl::id<1> Id) {
         const int N = Id.get(0);
         for (int I = N; I < NumData; I += GSZ)
-          Bins[Data[I]].fetch_add(1);
+          global_atomic_ref<T>(Bins[Data[I]]).fetch_add(1);
       };
 
       Cgh.parallel_for<class hist_naive_buf<T>>(DataSz, KernHist);

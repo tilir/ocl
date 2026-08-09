@@ -21,6 +21,7 @@
 #include <vector>
 
 #include <sycl/sycl.hpp>
+#include <sycl/ext/oneapi/experimental/group_load_store.hpp>
 
 #include "hist_testers.hpp"
 
@@ -76,25 +77,15 @@ public:
         // currently expected GR == SGSize otherwise PrivateHist size will fail
         // problem is: this may be not the case...
 
-        // this is really useful snippet for in-depth understanding
-        // it will output: BufferData[0], BufferData[64], BufferData[1],
-        // BufferData[65], etc..
-        //
-        // if (N < 3) {
-        //   const T VData = SubGroup.load(BufferData + G * LSZ + SGI * SLR);
-        //   Out << N << ": I = " << N << ", VData = " << VData << "\n";
-        //   const T VData64 = SubGroup.load(BufferData + G * LSZ + SGI * SLR +
-        //   NumBins); Out << N << ": I = " << N + NumBins << ", VData = " <<
-        //   VData64 << "\n";
-        // }
-
         // building private histograms
         for (int I = N; I < NumData / NumBins; I += NGSZ) {
           for (int J = 0; J < NumBins; J += 1) {
             // read current element
             const int Base = G * LSZ + SGI * SLR;
-            const auto VData =
-                SubGroup.load(BufferData + I * NumBins + Base + J * SGSize);
+            T VData;
+            sycl::ext::oneapi::experimental::group_load(
+                SubGroup, BufferData + I * NumBins + Base + J * SGSize,
+                VData);
 #pragma unroll
             for (int K = 0; K < SGSize; K++) {
               const auto Y = sycl::group_broadcast(SubGroup, VData, K);

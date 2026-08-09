@@ -36,7 +36,7 @@ public:
 
   sycltesters::EvtRet_t operator()(const T *Data, size_t NumData,
                                    T &Result) override {
-    assert(Data != nullptr && Bins != nullptr);
+    assert(Data != nullptr);
     sycltesters::EvtVec_t ProfInfo;
     Result = 0;
 

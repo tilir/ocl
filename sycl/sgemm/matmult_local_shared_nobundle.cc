@@ -66,7 +66,7 @@ public:
       Cgh.template set_specialization_constant<LSZC>(LSZ);
 
       // local memory
-      using LTy = sycl::accessor<T, 2, sycl_read_write, sycl_local>;
+      using LTy = sycl::local_accessor<T, 2>;
       LTy Asub{BlockSize, Cgh}, Bsub{BlockSize, Cgh};
 
       auto KernMul = [=](sycl::nd_item<2> It, sycl::kernel_handler Kh) {

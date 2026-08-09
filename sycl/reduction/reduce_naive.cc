@@ -38,7 +38,7 @@ public:
     const auto GSZ = Cfg_.GlobSz;
     const auto LSZ = Cfg_.LocSz;
     const auto NumRes = GSZ / LSZ;
-    assert(Data != nullptr && Bins != nullptr);
+    assert(Data != nullptr);
     sycltesters::EvtVec_t ProfInfo;
 
     sycl::buffer<T, 1> BufferData(Data, NumData);
@@ -49,7 +49,7 @@ public:
     auto &DeviceQueue = Queue();
 
     auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
-      using LTy = sycl::accessor<T, 1, sycl_read_write, sycl_local>;
+      using LTy = sycl::local_accessor<T, 1>;
       LTy ReductionSums{sycl::range<1>{LSZ}, Cgh};
       auto Data = BufferData.template get_access<sycl_read>(Cgh);
       auto Results = BufferResults.template get_access<sycl_write>(Cgh);
@@ -77,7 +77,7 @@ public:
 
     ProfInfo.emplace_back(Evt, "Calculating reduction");
 
-    auto Res = BufferResults.template get_access<sycl_read>();
+    auto Res = BufferResults.get_host_access(sycl::read_only);
 
     // final combine
     Result = 0;

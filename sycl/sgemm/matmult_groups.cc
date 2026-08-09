@@ -56,7 +56,7 @@ public:
       const int NumTiles = AY / LSZ;
 
       // local memory
-      using LTy = sycl::accessor<T, 2, sycl_read_write, sycl_local>;
+      using LTy = sycl::local_accessor<T, 2>;
       LTy Asub(BlockSize, Cgh);
       LTy Bsub(BlockSize, Cgh);
 

@@ -9,10 +9,6 @@
 //
 //------------------------------------------------------------------------------
 
-// to use block_load instead of simd::copy_to
-#undef __SYCL_DEPRECATED
-#define __SYCL_DEPRECATED(message)
-
 #include <sycl/sycl.hpp>
 #include <sycl/ext/intel/esimd.hpp>
 
@@ -68,9 +64,9 @@ public:
 
     // host-side test that one vadd iteration is correct
 #ifdef VERIFY
-    auto A = BufferA.template get_access<sycl_read>();
-    auto B = BufferB.template get_access<sycl_read>();
-    auto C = BufferC.template get_access<sycl_read>();
+    auto A = BufferA.get_host_access(sycl::read_only);
+    auto B = BufferB.get_host_access(sycl::read_only);
+    auto C = BufferC.get_host_access(sycl::read_only);
 
     for (int i = 0; i < Sz; ++i)
       if (C[i] != A[i] + B[i]) {

@@ -51,7 +51,7 @@ public:
     sycl::buffer<T, 1> BufferBins(Bins, NumBins);
 
     // note local buffer is of NumBins but local iteration size is of LSZ
-    using LTy = sycl::accessor<T, 1, sycl_atomic, sycl_local>;
+    using LTy = sycl::local_accessor<T, 1>;
     sycl::range<1> LocalMemorySize{LMEM};
     sycl::nd_range<1> DataSz{GSZ, LSZ};
 
@@ -68,7 +68,7 @@ public:
     auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
       Cgh.use_kernel_bundle(Kb);
       auto Data = BufferData.template get_access<sycl_read>(Cgh);
-      auto Bins = BufferBins.template get_access<sycl_atomic>(Cgh);
+      auto Bins = BufferBins.template get_access<sycl_read_write>(Cgh);
 
       LTy LocalHist{LocalMemorySize, Cgh};
       auto KernHist = [=](sycl::nd_item<1> WorkItem, sycl::kernel_handler Kh) {
@@ -84,19 +84,19 @@ public:
 // zero-out local memory
 #pragma unroll
         for (int I = L; I < NumBinsK; I += LSZK)
-          LocalHist[I].store(0);
+          LocalHist[I] = 0;
         WorkItem.barrier(sycl_local_fence);
 
         // building local histograms
         for (int I = N; I < NumDataK; I += GSZK)
-          LocalHist[Data[I]].fetch_add(1);
+          local_atomic_ref<T>(LocalHist[Data[I]]).fetch_add(1);
         WorkItem.barrier(sycl_local_fence);
 
 // combining all local histograms
 #pragma unroll
         for (int I = L; I < NumBinsK; I += LSZK) {
-          const T LocalData = LocalHist[I].load();
-          Bins[I].fetch_add(LocalData);
+          const T LocalData = LocalHist[I];
+          global_atomic_ref<T>(Bins[I]).fetch_add(LocalData);
         }
       };
 

@@ -29,7 +29,7 @@ auto EnqueueLocalIterationLastStages(sycl::queue &DeviceQueue, T *A, int GSZ,
                                      int LSZ, int Step, int StageStart) {
   sycl::range<1> GRange{GSZ}, LRange{LSZ};
   sycl::nd_range<1> IterSpace(GRange, LRange);
-  using LTy = sycl::accessor<T, 1, sycl_read_write, sycl_local>;
+  using LTy = sycl::local_accessor<T, 1>;
   const int LMEM = LSZ;
   sycl::range<1> LocalMemorySize{LMEM};
 
@@ -78,7 +78,7 @@ auto EnqueueLocalIterationFirstSteps(sycl::queue &DeviceQueue, T *A, int GSZ,
                                      int LSZ, int StepStart, int StepEnd) {
   sycl::range<1> GRange{GSZ}, LRange{LSZ};
   sycl::nd_range<1> IterSpace(GRange, LRange);
-  using LTy = sycl::accessor<T, 1, sycl_read_write, sycl_local>;
+  using LTy = sycl::local_accessor<T, 1>;
   const int LMEM = LSZ;
   sycl::range<1> LocalMemorySize{LMEM};
   auto Evt = DeviceQueue.submit([=](sycl::handler &Cgh) {

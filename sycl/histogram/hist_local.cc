@@ -46,7 +46,7 @@ public:
     std::fill(BufferBins, BufferBins + NumBins, 0);
 
     // note local buffer is of NumBins but local iteration size is of LSZ
-    using LTy = sycl::accessor<T, 1, sycl_read_write, sycl_local>;
+    using LTy = sycl::local_accessor<T, 1>;
     sycl::range<1> LocalMemorySize{NumBins};
     sycl::nd_range<1> DataSz{GSZ, LSZ};
 

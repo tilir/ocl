@@ -84,6 +84,20 @@ can be requested with its `<target>_SPV` build target, for example:
 cmake --build build-spirv --target vectoradd_SPV
 ```
 
+To create in-order queues in every example:
+
+```sh
+cmake -S . -B build-inorder \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DINORD=ON
+cmake --build build-inorder --parallel
+```
+
+Non-quiet runs report `Queue ordering: in-order` or `out-of-order` after the
+queue is constructed. The `vectoradd_inord` and `vectoradd_inord_nowait`
+targets remain dedicated in-order experiments even when the global option is
+off.
+
 To build the oneMKL examples:
 
 ```sh

@@ -58,6 +58,10 @@ inline sycl::queue set_queue() {
 
   // use env "SYCL_DEVICE_FILTER=cpu" to run on host
   sycl::queue Q{sycl::default_selector_v, Exception_handler, PropList};
+  const bool IsInOrder =
+      Q.has_property<sycl::property::queue::in_order>();
+  qout << "Queue ordering: " << (IsInOrder ? "in-order" : "out-of-order")
+       << "\n";
   return Q;
 }
 

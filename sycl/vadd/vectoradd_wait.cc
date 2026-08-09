@@ -45,7 +45,7 @@ public:
         [&](sycl::handler &cgh) { cgh.memcpy(B, BVec, Sz * sizeof(T)); });
     ProfInfo.push_back(EvtB);
 #ifndef NOWAIT
-    DeviceQueue.wait();
+    DeviceQueue.wait_and_throw();
 #endif
 
     // vector addition
@@ -58,16 +58,18 @@ public:
     });
     ProfInfo.push_back(EvtC);
 #ifndef NOWAIT
-    DeviceQueue.wait();
+    DeviceQueue.wait_and_throw();
 #endif
 
     // copy back
     auto EvtD = DeviceQueue.submit(
         [&](sycl::handler &cgh) { cgh.memcpy(CVec, C, Sz * sizeof(T)); });
     ProfInfo.push_back(EvtD);
-#ifndef NOWAIT
-    DeviceQueue.wait();
-#endif
+
+    // An in-order queue orders device commands, but submission remains
+    // asynchronous with respect to the host. The final copy must complete
+    // before host verification and before the USM allocations are freed.
+    EvtD.wait_and_throw();
 
     // trying to access device memory on host
 #ifdef TRYACC

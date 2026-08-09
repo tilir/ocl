@@ -28,7 +28,9 @@ with Visual Studio:
 
 with Ninja:
 
-    cmake -GNinja -DCMAKE_CXX_COMPILER=dpcpp ..
+    source /opt/intel/oneapi/setvars.sh
+    cmake -S . -B build -DCMAKE_CXX_COMPILER=icpx
+    cmake --build build
 
 Note that on Windows you may need cmake > 3.20
 

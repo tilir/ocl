@@ -25,7 +25,7 @@
 #include <numeric>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 // problems with boost in OneAPI console on Windows
 #ifdef USE_BOOST_OPTPARSE

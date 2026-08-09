@@ -15,7 +15,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include "sgemm_testers.hpp"
 
@@ -48,10 +48,10 @@ public:
 
     auto &DeviceQueue = Queue();
 
-    cl::sycl::range<2> BlockSize{LSZ, LSZ};
-    cl::sycl::nd_range<2> Range{Csz, BlockSize};
+    sycl::range<2> BlockSize{LSZ, LSZ};
+    sycl::nd_range<2> Range{Csz, BlockSize};
 
-    auto Evt = DeviceQueue.submit([&](cl::sycl::handler &Cgh) {
+    auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
       auto A = BufA.template get_access<sycl_read>(Cgh);
       auto B = BufB.template get_access<sycl_read>(Cgh);
       auto C = BufC.template get_access<sycl_write>(Cgh);

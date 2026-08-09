@@ -30,8 +30,10 @@ set(TESTING
   vectoradd_hostmem
   vectoradd_inord
   vectoradd_wait 
-  vectoradd_simd
 )
+
+# ESIMD kernels require an Intel GPU with the ext_intel_esimd aspect, so the
+# executable is built but is not part of the portable smoke-test set.
 
 foreach(KERNEL ${TESTING})
   add_test(NAME ${KERNEL}_run

@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 // access modes
 constexpr auto sycl_read = sycl::access::mode::read;
@@ -22,7 +22,7 @@ constexpr auto sycl_atomic = sycl::access::mode::atomic;
 // targets for accessors
 constexpr auto sycl_global = sycl::access::target::device;
 constexpr auto sycl_local = sycl::access::target::local;
-constexpr auto sycl_constant = cl::sycl::access::target::constant_buffer;
+constexpr auto sycl_constant = sycl::access::target::device;
 constexpr auto sycl_image = sycl::access::target::image;
 
 // fences
@@ -38,9 +38,9 @@ using EBundleTy = sycl::kernel_bundle<sycl::bundle_state::executable>;
 constexpr auto host_ptr = sycl::property::buffer::use_host_ptr{};
 
 // event and profiling aliases
-constexpr auto EvtStart = sycl::info::event_profiling::command_start;
-constexpr auto EvtEnd = sycl::info::event_profiling::command_end;
-constexpr auto EvtStatus = sycl::info::event::command_execution_status;
+using EvtStart = sycl::info::event_profiling::command_start;
+using EvtEnd = sycl::info::event_profiling::command_end;
+using EvtStatus = sycl::info::event::command_execution_status;
 constexpr auto EvtComplete = sycl::info::event_command_status::complete;
 
 #ifdef _WIN32
@@ -68,5 +68,5 @@ using local_atomic_ref =
                      sycl::access::address_space::local_space>;
 
 // convenient namspaces
-namespace esimd = sycl::ext::intel::experimental::esimd;
+namespace esimd = sycl::ext::intel::esimd;
 namespace info = sycl::info;

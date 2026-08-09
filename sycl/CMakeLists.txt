@@ -3,11 +3,13 @@
 # CMake build system for DPC++/SYCL examples
 #
 # on linux (or windows with unix makefiles)
-# run as: cmake -DCMAKE_CXX_COMPILER=${SYCL_COMPILER}/clang++ ..
+# Initialize oneAPI first, then configure normally:
+# source /opt/intel/oneapi/setvars.sh
+# cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 #
 # on windows it is like
 # with Visual Studio: cmake -T "Intel(R) oneAPI DPC++ Compiler" ..
-# with Ninja: cmake -GNinja -DCMAKE_CXX_COMPILER=dpcpp ..
+# with Ninja: cmake -GNinja -S . -B build -DCMAKE_CXX_COMPILER=icpx
 #
 # on Windows run tests as: cmake --build . --target test
 # also: ctest --force-new-ctest-process --rerun-failed --output-on-failure
@@ -35,14 +37,27 @@
 #------------------------------------------------------------------------------
 
 # for check with host:
-# cmake -GNinja -DCMAKE_CXX_COMPILER=dpcpp -DCMAKE_BUILD_TYPE=Release -DMEASURE_NORMAL=1 -DVERIFY=1 -DUSE_CIMG=1 -DUSE_MKL=1 ..
+# cmake -S . -B build -DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DMEASURE_NORMAL=1 -DVERIFY=1
 # for SPIRV dumps:
-# cmake -GNinja -DCMAKE_CXX_COMPILER=dpcpp -DCMAKE_BUILD_TYPE=Release -DUSE_CIMG=1 -DUSE_MKL=1 -DDUMP_SPIRV=1 .. 
+# cmake -S . -B build -DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DDUMP_SPIRV=1
 # for release measurements try:
-# cmake -GNinja -DCMAKE_CXX_COMPILER=dpcpp -DCMAKE_BUILD_TYPE=Release -DUSE_CIMG=1 -DUSE_MKL=1 ..
+# cmake -S . -B build -DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release
 
 cmake_minimum_required(VERSION 3.15)
-project(syclexamples)
+
+# icpx is the supported compiler for current oneAPI releases.  Select it by
+# default while still allowing an explicit toolchain/compiler on the command
+# line to take precedence.
+if(NOT DEFINED CMAKE_CXX_COMPILER)
+  find_program(ICPX_EXECUTABLE NAMES icpx REQUIRED)
+  set(CMAKE_CXX_COMPILER "${ICPX_EXECUTABLE}" CACHE FILEPATH "SYCL C++ compiler")
+endif()
+
+project(syclexamples LANGUAGES CXX)
+
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
+  message(FATAL_ERROR "This project requires Intel oneAPI icpx (selected: ${CMAKE_CXX_COMPILER}).")
+endif()
 
 if(USE_BOOST)
 set(Boost_USE_MULTITHREADED ON)
@@ -52,20 +67,8 @@ if(USE_MKL)
 find_package(MKL CONFIG REQUIRED)
 endif()
 
-# Ugliest hack possible for stable Windows builds
-# Idea is: we do not have regular linker syntax:
-# 'dpcpp target.obj /link <linker args>' works, but 'dpcpp target.obj <linker args>' not.
-# So we have to redefine CMAKE_CXX_LINK_EXECUTABLE target, which is strongly disregarded of course.
-# Madness, freaking madness.
 if(WIN32)
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -EHsc")
-  set(CMAKE_EXE_LINKER_FLAGS "-fsycl")
-  set(CMAKE_CXX_COMPILE_OBJECT "<CMAKE_CXX_COMPILER> -fsycl /nologo <DEFINES> <INCLUDES> /EHsc <FLAGS> /Fo<OBJECT> -c <SOURCE>")
-  set(CMAKE_CXX_CREATE_STATIC_LIBRARY "lib /nologo <OBJECTS> /out:<TARGET>")
-  set(CMAKE_CXX_LINK_EXECUTABLE "<CMAKE_CXX_COMPILER> -fsycl /nologo <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
-else()
-  set(CMAKE_EXE_LINKER_FLAGS "-fsycl")
-  set(CMAKE_CXX_LINK_EXECUTABLE "<CMAKE_CXX_COMPILER> -fsycl <OBJECTS> -o <TARGET> <LINK_LIBRARIES>")
+  add_compile_options(-EHsc)
 endif()
 
 if(USE_BOOST)

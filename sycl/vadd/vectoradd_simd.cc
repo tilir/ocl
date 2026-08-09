@@ -13,15 +13,13 @@
 #undef __SYCL_DEPRECATED
 #define __SYCL_DEPRECATED(message)
 
-#include <CL/sycl.hpp>
-#include <ext/intel/experimental/esimd.hpp>
+#include <sycl/sycl.hpp>
+#include <sycl/ext/intel/esimd.hpp>
 
 #include <iostream>
 #include <vector>
 
 #include "vadd_testers.hpp"
-
-using namespace sycl::intel::experimental;
 
 constexpr unsigned VL = 16;
 

@@ -41,7 +41,7 @@
 #include <numeric>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #ifdef USE_BOOST_OPTPARSE
 #include "optparse.hpp"

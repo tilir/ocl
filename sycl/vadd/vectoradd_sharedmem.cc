@@ -10,7 +10,7 @@
 //
 //------------------------------------------------------------------------------
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include <iostream>
 #include <vector>
@@ -24,7 +24,7 @@ template <typename T> class VectorAddShared : public sycltesters::VectorAdd<T> {
   using sycltesters::VectorAdd<T>::Queue;
 
 public:
-  VectorAddShared(cl::sycl::queue &DeviceQueue)
+  VectorAddShared(sycl::queue &DeviceQueue)
       : sycltesters::VectorAdd<T>(DeviceQueue) {}
 
   sycltesters::EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
@@ -33,20 +33,20 @@ public:
     auto &DeviceQueue = Queue();
 
 #ifdef HOST_ALLOC
-    auto *A = cl::sycl::malloc_host<T>(Sz, DeviceQueue);
-    auto *B = cl::sycl::malloc_host<T>(Sz, DeviceQueue);
-    auto *C = cl::sycl::malloc_host<T>(Sz, DeviceQueue);
+    auto *A = sycl::malloc_host<T>(Sz, DeviceQueue);
+    auto *B = sycl::malloc_host<T>(Sz, DeviceQueue);
+    auto *C = sycl::malloc_host<T>(Sz, DeviceQueue);
 #else
-    auto *A = cl::sycl::malloc_shared<T>(Sz, DeviceQueue);
-    auto *B = cl::sycl::malloc_shared<T>(Sz, DeviceQueue);
-    auto *C = cl::sycl::malloc_shared<T>(Sz, DeviceQueue);
+    auto *A = sycl::malloc_shared<T>(Sz, DeviceQueue);
+    auto *B = sycl::malloc_shared<T>(Sz, DeviceQueue);
+    auto *C = sycl::malloc_shared<T>(Sz, DeviceQueue);
 #endif
 
     std::copy(AVec, AVec + Sz, A);
     std::copy(BVec, BVec + Sz, B);
 
     // vector addition
-    cl::sycl::range<1> numOfItems{Sz};
+    sycl::range<1> numOfItems{Sz};
 
     // requires -fsycl-unnamed-lambda option to be added
     auto Evt = DeviceQueue.parallel_for(numOfItems,
@@ -70,9 +70,9 @@ public:
 #endif
 
 #ifndef FORGET_FREE
-    cl::sycl::free(A, DeviceQueue);
-    cl::sycl::free(B, DeviceQueue);
-    cl::sycl::free(C, DeviceQueue);
+    sycl::free(A, DeviceQueue);
+    sycl::free(B, DeviceQueue);
+    sycl::free(C, DeviceQueue);
 #endif
     return ProfInfo;
   }

@@ -14,7 +14,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include "rotate_testers.hpp"
 
@@ -61,7 +61,7 @@ class RotateSamplerVec : public sycltesters::Rotate {
   ConfigTy Cfg_;
 
 public:
-  RotateSamplerVec(cl::sycl::queue &DeviceQueue, ConfigTy Cfg)
+  RotateSamplerVec(sycl::queue &DeviceQueue, ConfigTy Cfg)
       : sycltesters::Rotate(DeviceQueue), Cfg_(Cfg) {}
 
   sycltesters::EvtRet_t operator()(sycl::float4 *DstData, sycl::float4 *SrcData,

@@ -7,10 +7,10 @@
 //   * Kernels that are not launched over parallel instances
 //
 // Also there are 4 types of index space classes
-//   * cl::sycl::id      -- contains a single (global) id
-//   * cl::sycl::item    -- contains the global id and local id
-//   * cl::sycl::nd_item -- contains the global id, local id and work-group id
-//   * cl::sycl::group   -- contains work-group id and methods on wg
+//   * sycl::id      -- contains a single (global) id
+//   * sycl::item    -- contains the global id and local id
+//   * sycl::nd_item -- contains the global id, local id and work-group id
+//   * sycl::group   -- contains work-group id and methods on wg
 //
 // This file shows everything
 // It is intentionally straightforward
@@ -22,7 +22,7 @@
 //
 //------------------------------------------------------------------------------
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include <iostream>
 #include <vector>
@@ -31,37 +31,37 @@
 #define SIZE 1024 * 10
 #endif
 
-constexpr auto sycl_atomic = cl::sycl::access::mode::atomic;
-constexpr auto sycl_read = cl::sycl::access::mode::read;
-constexpr auto sycl_read_write = cl::sycl::access::mode::read_write;
+constexpr auto sycl_atomic = sycl::access::mode::atomic;
+constexpr auto sycl_read = sycl::access::mode::read;
+constexpr auto sycl_read_write = sycl::access::mode::read_write;
 
 class simple_dpc_1d;
 class wg_dpc_1d;
 class hier_dpc_1d;
 
 int main() {
-  cl::sycl::gpu_selector gpsel;
-  cl::sycl::queue deviceQueue{gpsel};
+  sycl::gpu_selector gpsel;
+  sycl::queue deviceQueue{gpsel};
 
   std::cout << "Welcome to SYCL programming models" << std::endl;
   std::cout << "Selected device:" << std::endl;
 
   // some device information
   auto device = deviceQueue.get_device();
-  std::cout << "  " << device.get_info<cl::sycl::info::device::name>()
+  std::cout << "  " << device.get_info<sycl::info::device::name>()
             << std::endl;
   std::cout << "  "
             << "Driver version: "
-            << device.get_info<cl::sycl::info::device::driver_version>()
+            << device.get_info<sycl::info::device::driver_version>()
             << std::endl;
   std::cout << "  "
-            << device.get_info<cl::sycl::info::device::opencl_c_version>()
+            << device.get_info<sycl::info::device::opencl_c_version>()
             << std::endl;
   std::cout << "Compute configuration for " << SIZE
             << " elements:" << std::endl;
 
   size_t work_group_size =
-      device.get_info<cl::sycl::info::device::max_work_group_size>();
+      device.get_info<sycl::info::device::max_work_group_size>();
   size_t num_work_groups = (SIZE + work_group_size - 1) / work_group_size;
   std::cout << "  work group size:  " << work_group_size << std::endl;
   std::cout << "  number of groups: " << num_work_groups << std::endl;
@@ -71,23 +71,23 @@ int main() {
 
     // simples possible buffer for just 1 element
     int counter = 0;
-    auto counter_buf = cl::sycl::buffer<int, 1>(&counter, 1);
+    auto counter_buf = sycl::buffer<int, 1>(&counter, 1);
 
     // offload #1
-    deviceQueue.submit([&](cl::sycl::handler &cgh) {
+    deviceQueue.submit([&](sycl::handler &cgh) {
       // atomic access to counter_buf
       auto counter_d = counter_buf.get_access<sycl_atomic>(cgh);
 
       // data parallel kernel with single 1d range parameter
       cgh.parallel_for<class simple_dpc_1d>(
-          cl::sycl::range<1>{SIZE}, [=](cl::sycl::id<1> work_item) {
+          sycl::range<1>{SIZE}, [=](sycl::id<1> work_item) {
             int wid = work_item[0];
 
             // we can not use stdout, because accessing non-const global
             // variable is not allowed within SYCL device code
             if ((wid % 500) == 0)
               printf("id: %d\n", wid);
-            cl::sycl::atomic_fetch_add(counter_d[0], 1);
+            sycl::atomic_fetch_add(counter_d[0], 1);
           });
     });
 
@@ -101,10 +101,10 @@ int main() {
 
     // simplest possible buffer for just 1 element
     int counter = 0;
-    auto counter_buf = cl::sycl::buffer<int, 1>(&counter, 1);
+    auto counter_buf = sycl::buffer<int, 1>(&counter, 1);
 
     // offload #2
-    deviceQueue.submit([&](cl::sycl::handler &cgh) {
+    deviceQueue.submit([&](sycl::handler &cgh) {
       // atomic access to counter_buf
       auto counter_d = counter_buf.get_access<sycl_atomic>(cgh);
 
@@ -113,15 +113,15 @@ int main() {
       //
       // btw try here work_group_size - 1 for silent error
       cgh.parallel_for<class wg_dpc_1d>(
-          cl::sycl::nd_range<1>{cl::sycl::range<1>(SIZE),
-                                cl::sycl::range<1>(work_group_size - 1)},
-          [=](cl::sycl::nd_item<1> work_item) {
+          sycl::nd_range<1>{sycl::range<1>(SIZE),
+                                sycl::range<1>(work_group_size - 1)},
+          [=](sycl::nd_item<1> work_item) {
             int gid = work_item.get_global_id(0);
             int lid = work_item.get_local_id(0);
             int wid = work_item.get_group(0);
             if ((wid % 500) == 16)
               printf("gid: %d, lid: %d, wid: %d\n", gid, lid, wid);
-            cl::sycl::atomic_fetch_add(counter_d[0], 1);
+            sycl::atomic_fetch_add(counter_d[0], 1);
           });
     });
 
@@ -135,25 +135,25 @@ int main() {
 
     // simplest possible buffer for just 1 element
     int counter = 0;
-    auto counter_buf = cl::sycl::buffer<int, 1>(&counter, 1);
+    auto counter_buf = sycl::buffer<int, 1>(&counter, 1);
 
     // offload #3
-    deviceQueue.submit([&](cl::sycl::handler &cgh) {
+    deviceQueue.submit([&](sycl::handler &cgh) {
       // atomic access to counter_buf
       auto counter_d = counter_buf.get_access<sycl_atomic>(cgh);
 
       // hierarchical data parallel kernel with 1d nd_range parameter and
       // explicit group/item loops
       cgh.parallel_for_work_group<class hier_dpc_1d>(
-          cl::sycl::range<1>{num_work_groups},
-          cl::sycl::range<1>{work_group_size}, [=](cl::sycl::group<1> group) {
+          sycl::range<1>{num_work_groups},
+          sycl::range<1>{work_group_size}, [=](sycl::group<1> group) {
             int wid = group.get_id(0);
-            group.parallel_for_work_item([&](cl::sycl::h_item<1> item) {
+            group.parallel_for_work_item([&](sycl::h_item<1> item) {
               int gid = item.get_global_id(0);
               int lid = item.get_local_id(0);
               if ((wid % 500) == 16)
                 printf("gid: %d, lid: %d, wid: %d\n", gid, lid, wid);
-              cl::sycl::atomic_fetch_add(counter_d[0], 1);
+              sycl::atomic_fetch_add(counter_d[0], 1);
             });
           });
     });

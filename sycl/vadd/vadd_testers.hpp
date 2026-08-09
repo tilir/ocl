@@ -20,7 +20,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 // problems with boost in OneAPI console on Windows
 #ifdef USE_BOOST_OPTPARSE
@@ -77,21 +77,21 @@ inline void dump_config_info(Config &Cfg) {
 } // namespace vadd
 
 template <typename T> class VectorAdd {
-  cl::sycl::queue DeviceQueue_;
+  sycl::queue DeviceQueue_;
 
 public:
   using type = T;
-  VectorAdd(cl::sycl::queue &DeviceQueue) : DeviceQueue_(DeviceQueue) {}
+  VectorAdd(sycl::queue &DeviceQueue) : DeviceQueue_(DeviceQueue) {}
   virtual EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
                               size_t Sz) = 0;
-  cl::sycl::queue &Queue() { return DeviceQueue_; }
-  const cl::sycl::queue &Queue() const { return DeviceQueue_; }
+  sycl::queue &Queue() { return DeviceQueue_; }
+  const sycl::queue &Queue() const { return DeviceQueue_; }
   virtual ~VectorAdd() {}
 };
 
 template <typename T> struct VectorAddHost : public VectorAdd<T> {
 public:
-  VectorAddHost(cl::sycl::queue &DeviceQueue) : VectorAdd<T>(DeviceQueue) {}
+  VectorAddHost(sycl::queue &DeviceQueue) : VectorAdd<T>(DeviceQueue) {}
   EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
                       size_t Sz) override {
     for (size_t I = 0; I < Sz; ++I)
@@ -187,7 +187,7 @@ template <typename VaddChildT> void test_sequence(int argc, char **argv) {
       qout << Cfg.Size << " " << ExecTime << "\n";
       qout.set(Cfg.Quiet);
     }
-  } catch (cl::sycl::exception const &err) {
+  } catch (sycl::exception const &err) {
     std::cerr << "SYCL ERROR: " << err.what() << "\n";
     abort();
   } catch (std::exception const &err) {

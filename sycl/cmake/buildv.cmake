@@ -17,7 +17,8 @@ include(cmake/builds.cmake)
 function(buildv KERNEL SRC)
   set(KSPV "${KERNEL}_SPV")
   add_executable(${KERNEL} ${SRC})
-  target_compile_options(${KERNEL} PUBLIC "-fsycl" "-fsycl-unnamed-lambda")
+  target_compile_options(${KERNEL} PRIVATE -fsycl)
+  target_link_options(${KERNEL} PRIVATE -fsycl)
   target_compile_features(${KERNEL} PRIVATE cxx_std_20)
   builds(${KERNEL} "${ARGV2}" "${ARGV3}")
   target_link_libraries(${KERNEL} testers-frame)
@@ -37,7 +38,7 @@ endif()
 if(DUMP_SPIRV)
   # object library to prevent linking
   add_library(${KSPV} OBJECT ${SRC})
-  target_compile_options(${KSPV} PUBLIC "-fsycl" "-fsycl-device-only" "-fno-sycl-use-bitcode" "-fsycl-unnamed-lambda" "-o" "${KERNEL}.spv")
+  target_compile_options(${KSPV} PRIVATE -fsycl -fsycl-device-only -fno-sycl-use-bitcode -o "${KERNEL}.spv")
   target_compile_features(${KSPV} PRIVATE cxx_std_20)
   builds(${KSPV} "${ARGV2}" "${ARGV3}")
 
@@ -45,4 +46,3 @@ if(DUMP_SPIRV)
   target_link_libraries(${KSPV} testers-frame)
 endif()
 endfunction() # buildv
-

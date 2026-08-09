@@ -21,7 +21,7 @@
 #include <iterator>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include "dice.hpp"
 #include "qstream.hpp"
@@ -36,12 +36,10 @@ template <typename OsTy> OsTy &print_info(OsTy &Os, sycl::device D) {
   auto Version = D.template get_info<info::device::version>();
   auto Vendor = D.template get_info<info::device::vendor>();
   auto DriverVersion = D.template get_info<info::device::driver_version>();
-  auto OCLVersion = D.template get_info<info::device::opencl_c_version>();
   Os << "Name: " << Name << "\n";
   Os << "Version: " << Version << "\n";
   Os << "Vendor: " << Vendor << "\n";
   Os << "Driver: " << DriverVersion << "\n";
-  Os << "OpenCL: " << OCLVersion << "\n";
   return Os;
 }
 
@@ -59,8 +57,7 @@ inline sycl::queue set_queue() {
 #endif
 
   // use env "SYCL_DEVICE_FILTER=cpu" to run on host
-  sycl::default_selector Sel;
-  sycl::queue Q{Sel, Exception_handler, PropList};
+  sycl::queue Q{sycl::default_selector_v, Exception_handler, PropList};
   return Q;
 }
 

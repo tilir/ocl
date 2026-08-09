@@ -12,7 +12,7 @@
 //
 //------------------------------------------------------------------------------
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include <iostream>
 #include <vector>
@@ -26,32 +26,32 @@ template <typename T> class VectorAddDevice : public sycltesters::VectorAdd<T> {
   using sycltesters::VectorAdd<T>::Queue;
 
 public:
-  VectorAddDevice(cl::sycl::queue &DeviceQueue)
+  VectorAddDevice(sycl::queue &DeviceQueue)
       : sycltesters::VectorAdd<T>(DeviceQueue) {}
 
   sycltesters::EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
                                    size_t Sz) override {
     sycltesters::EvtVec_t ProfInfo;
     auto &DeviceQueue = Queue();
-    int *A = cl::sycl::malloc_device<T>(Sz, DeviceQueue);
-    int *B = cl::sycl::malloc_device<T>(Sz, DeviceQueue);
-    int *C = cl::sycl::malloc_device<T>(Sz, DeviceQueue);
+    int *A = sycl::malloc_device<T>(Sz, DeviceQueue);
+    int *B = sycl::malloc_device<T>(Sz, DeviceQueue);
+    int *C = sycl::malloc_device<T>(Sz, DeviceQueue);
 
     // kernels to copy to device
     auto EvtA = DeviceQueue.submit(
-        [&](cl::sycl::handler &cgh) { cgh.memcpy(A, AVec, Sz * sizeof(T)); });
+        [&](sycl::handler &cgh) { cgh.memcpy(A, AVec, Sz * sizeof(T)); });
     ProfInfo.push_back(EvtA);
     auto EvtB = DeviceQueue.submit(
-        [&](cl::sycl::handler &cgh) { cgh.memcpy(B, BVec, Sz * sizeof(T)); });
+        [&](sycl::handler &cgh) { cgh.memcpy(B, BVec, Sz * sizeof(T)); });
     ProfInfo.push_back(EvtB);
 #ifndef NOWAIT
     DeviceQueue.wait();
 #endif
 
     // vector addition
-    cl::sycl::range<1> numOfItems{Sz};
-    auto EvtC = DeviceQueue.submit([&](cl::sycl::handler &cgh) {
-      auto kern = [A, B, C](cl::sycl::id<1> wiID) {
+    sycl::range<1> numOfItems{Sz};
+    auto EvtC = DeviceQueue.submit([&](sycl::handler &cgh) {
+      auto kern = [A, B, C](sycl::id<1> wiID) {
         C[wiID] = A[wiID] + B[wiID];
       };
       cgh.parallel_for<class vector_add_device<T>>(numOfItems, kern);
@@ -63,7 +63,7 @@ public:
 
     // copy back
     auto EvtD = DeviceQueue.submit(
-        [&](cl::sycl::handler &cgh) { cgh.memcpy(CVec, C, Sz * sizeof(T)); });
+        [&](sycl::handler &cgh) { cgh.memcpy(CVec, C, Sz * sizeof(T)); });
     ProfInfo.push_back(EvtD);
 #ifndef NOWAIT
     DeviceQueue.wait();
@@ -83,9 +83,9 @@ public:
         abort();
       }
 #endif
-    cl::sycl::free(A, DeviceQueue);
-    cl::sycl::free(B, DeviceQueue);
-    cl::sycl::free(C, DeviceQueue);
+    sycl::free(A, DeviceQueue);
+    sycl::free(B, DeviceQueue);
+    sycl::free(C, DeviceQueue);
     return ProfInfo;
   }
 };

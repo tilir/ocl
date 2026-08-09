@@ -4,7 +4,7 @@
 // no explicit sync required
 //
 // Windows OneAPI console
-// build: dpcpp -EHsc -O2 -std=c++20 -fsycl -Iframework -Ivadd vadd\vectoradd.cc
+// build: icpx -EHsc -O2 -std=c++20 -fsycl -Iframework -Ivadd vadd\vectoradd.cc
 // run: vectoradd.exe -size=20000 -nreps=2000
 //
 //------------------------------------------------------------------------------
@@ -17,7 +17,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include "vadd_testers.hpp"
 
@@ -28,28 +28,28 @@ template <typename T> class VectorAddBuf : public sycltesters::VectorAdd<T> {
   using sycltesters::VectorAdd<T>::Queue;
 
 public:
-  VectorAddBuf(cl::sycl::queue &DeviceQueue)
+  VectorAddBuf(sycl::queue &DeviceQueue)
       : sycltesters::VectorAdd<T>(DeviceQueue) {}
 
   sycltesters::EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
                                    size_t Sz) override {
     sycltesters::EvtVec_t ProfInfo;
-    cl::sycl::range<1> NumOfItems{Sz};
-    cl::sycl::buffer<T, 1> BufferA(AVec, NumOfItems, {host_ptr});
-    cl::sycl::buffer<T, 1> BufferB(BVec, NumOfItems, {host_ptr});
-    cl::sycl::buffer<T, 1> BufferC(CVec, NumOfItems, {host_ptr});
+    sycl::range<1> NumOfItems{Sz};
+    sycl::buffer<T, 1> BufferA(AVec, NumOfItems, {host_ptr});
+    sycl::buffer<T, 1> BufferB(BVec, NumOfItems, {host_ptr});
+    sycl::buffer<T, 1> BufferC(CVec, NumOfItems, {host_ptr});
 
     BufferA.set_final_data(nullptr);
     BufferB.set_final_data(nullptr);
 
     auto &DeviceQueue = Queue();
 
-    auto Evt = DeviceQueue.submit([&](cl::sycl::handler &Cgh) {
+    auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
       auto A = BufferA.template get_access<sycl_read>(Cgh);
       auto B = BufferB.template get_access<sycl_read>(Cgh);
       auto C = BufferC.template get_access<sycl_write>(Cgh);
 
-      auto Kern = [A, B, C](cl::sycl::id<1> wiID) {
+      auto Kern = [A, B, C](sycl::id<1> wiID) {
         C[wiID] = A[wiID] + B[wiID];
       };
       Cgh.parallel_for<class vector_add_buf<T>>(NumOfItems, Kern);

@@ -29,7 +29,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 // problems with boost in OneAPI console on Windows
 #ifdef USE_BOOST_OPTPARSE
@@ -100,15 +100,15 @@ inline void dump_config_info(Config &Cfg) {
 } // namespace sgemm
 
 template <typename T> class MatrixMult {
-  cl::sycl::queue DeviceQueue_;
+  sycl::queue DeviceQueue_;
 
 public:
   using type = T;
-  MatrixMult(cl::sycl::queue &DeviceQueue) : DeviceQueue_(DeviceQueue) {}
+  MatrixMult(sycl::queue &DeviceQueue) : DeviceQueue_(DeviceQueue) {}
   virtual EvtRet_t operator()(const T *A, const T *B, T *C, size_t AX,
                               size_t AY, size_t BY) = 0;
-  cl::sycl::queue &Queue() { return DeviceQueue_; }
-  const cl::sycl::queue &Queue() const { return DeviceQueue_; }
+  sycl::queue &Queue() { return DeviceQueue_; }
+  const sycl::queue &Queue() const { return DeviceQueue_; }
   virtual ~MatrixMult() {}
 };
 
@@ -142,7 +142,7 @@ template <typename T> struct MatrixMultHost : public MatrixMult<T> {
   }
 
 public:
-  MatrixMultHost(cl::sycl::queue &DeviceQueue) : MatrixMult<T>(DeviceQueue) {}
+  MatrixMultHost(sycl::queue &DeviceQueue) : MatrixMult<T>(DeviceQueue) {}
   EvtRet_t operator()(const T *A, const T *B, T *C, size_t AX, size_t AY,
                       size_t BY) override {
 #if !defined(MULT_INEFF)
@@ -270,7 +270,7 @@ template <typename MMChildT> void test_sequence(int argc, char **argv) {
       }
 #endif // VERIFY
 #endif // MEASURE_NORMAL || VERIFY
-  } catch (cl::sycl::exception const &err) {
+  } catch (sycl::exception const &err) {
     std::cerr << "SYCL ERROR: " << err.what() << "\n";
     abort();
   } catch (std::exception const &err) {

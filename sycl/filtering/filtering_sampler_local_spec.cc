@@ -16,7 +16,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include "filtering_testers.hpp"
 
@@ -36,7 +36,7 @@ class FilterSamplerLocalSpec : public sycltesters::Filter {
   ConfigTy Cfg_;
 
 public:
-  FilterSamplerLocalSpec(cl::sycl::queue &DeviceQueue, ConfigTy Cfg)
+  FilterSamplerLocalSpec(sycl::queue &DeviceQueue, ConfigTy Cfg)
       : sycltesters::Filter(DeviceQueue), Cfg_(Cfg) {
     if (Cfg.LocOverflow)
       throw std::runtime_error(

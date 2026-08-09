@@ -16,7 +16,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 #include <mkl.h>
 #include <oneapi/mkl/blas.hpp>
 
@@ -45,9 +45,9 @@ public:
     oneapi::mkl::transpose TransA = oneapi::mkl::transpose::nontrans;
     oneapi::mkl::transpose TransB = oneapi::mkl::transpose::nontrans;
 
-    auto *A = cl::sycl::malloc_shared<T>(AX * AY, DeviceQueue);
-    auto *B = cl::sycl::malloc_shared<T>(AY * BY, DeviceQueue);
-    auto *C = cl::sycl::malloc_shared<T>(AX * BY, DeviceQueue);
+    auto *A = sycl::malloc_shared<T>(AX * AY, DeviceQueue);
+    auto *B = sycl::malloc_shared<T>(AY * BY, DeviceQueue);
+    auto *C = sycl::malloc_shared<T>(AX * BY, DeviceQueue);
     std::copy(Aptr, Aptr + AX * AY, A);
 #if !defined(MKLTRANS)
     std::copy(Bptr, Bptr + AY * BY, B);
@@ -68,9 +68,9 @@ public:
 
     // copy back
     std::copy(C, C + AX * BY, Cptr);
-    cl::sycl::free(A, DeviceQueue);
-    cl::sycl::free(B, DeviceQueue);
-    cl::sycl::free(C, DeviceQueue);
+    sycl::free(A, DeviceQueue);
+    sycl::free(B, DeviceQueue);
+    sycl::free(C, DeviceQueue);
     return ProfInfo;
   }
 };

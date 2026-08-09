@@ -10,7 +10,7 @@
 //
 //------------------------------------------------------------------------------
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include <iostream>
 #include <vector>
@@ -24,7 +24,7 @@ template <typename T> class VectorAddShared : public sycltesters::VectorAdd<T> {
   using sycltesters::VectorAdd<T>::Queue;
 
 public:
-  VectorAddShared(cl::sycl::queue &DeviceQueue)
+  VectorAddShared(sycl::queue &DeviceQueue)
       : sycltesters::VectorAdd<T>(DeviceQueue) {}
 
   sycltesters::EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
@@ -33,24 +33,24 @@ public:
     auto &DeviceQueue = Queue();
 
 #ifdef HOST_ALLOC
-    int *A = cl::sycl::malloc_host<T>(Sz, DeviceQueue);
-    int *B = cl::sycl::malloc_host<T>(Sz, DeviceQueue);
-    int *C = cl::sycl::malloc_host<T>(Sz, DeviceQueue);
+    int *A = sycl::malloc_host<T>(Sz, DeviceQueue);
+    int *B = sycl::malloc_host<T>(Sz, DeviceQueue);
+    int *C = sycl::malloc_host<T>(Sz, DeviceQueue);
 #else
-    int *A = cl::sycl::malloc_shared<T>(Sz, DeviceQueue);
-    int *B = cl::sycl::malloc_shared<T>(Sz, DeviceQueue);
-    int *C = cl::sycl::malloc_shared<T>(Sz, DeviceQueue);
+    int *A = sycl::malloc_shared<T>(Sz, DeviceQueue);
+    int *B = sycl::malloc_shared<T>(Sz, DeviceQueue);
+    int *C = sycl::malloc_shared<T>(Sz, DeviceQueue);
 #endif
 
     // this multiplier is intended to break stateless-to-statefull
-    int *Mult = cl::sycl::malloc_shared<int>(1, DeviceQueue);
+    int *Mult = sycl::malloc_shared<int>(1, DeviceQueue);
     *Mult = 1;
 
     std::copy(AVec, AVec + Sz, A);
     std::copy(BVec, BVec + Sz, B);
 
     // vector addition
-    cl::sycl::range<1> numOfItems{Sz};
+    sycl::range<1> numOfItems{Sz};
 
     // requires -fsycl-unnamed-lambda option to be added
     auto Evt = DeviceQueue.parallel_for(
@@ -69,9 +69,9 @@ public:
         abort();
       }
 #endif
-    cl::sycl::free(A, DeviceQueue);
-    cl::sycl::free(B, DeviceQueue);
-    cl::sycl::free(C, DeviceQueue);
+    sycl::free(A, DeviceQueue);
+    sycl::free(B, DeviceQueue);
+    sycl::free(C, DeviceQueue);
     return ProfInfo;
   }
 };

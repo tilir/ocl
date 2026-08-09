@@ -14,7 +14,7 @@
 #include <iostream>
 #include <vector>
 
-#include <CL/sycl.hpp>
+#include <sycl/sycl.hpp>
 
 #include "filtering_testers.hpp"
 
@@ -69,7 +69,7 @@ class FilterSamplerVec : public sycltesters::Filter {
   ConfigTy Cfg_;
 
 public:
-  FilterSamplerVec(cl::sycl::queue &DeviceQueue, ConfigTy Cfg)
+  FilterSamplerVec(sycl::queue &DeviceQueue, ConfigTy Cfg)
       : sycltesters::Filter(DeviceQueue), Cfg_(Cfg) {}
 
   sycltesters::EvtRet_t operator()(sycl::float4 *DstData, sycl::float4 *SrcData,

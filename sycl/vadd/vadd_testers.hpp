@@ -59,7 +59,7 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
   OptParser.parse(argc, argv);
 
-  Cfg.Bsz = OptParser.template get<int>("size");
+  Cfg.Bsz = OptParser.template get<int>("bsz");
   Cfg.Size = OptParser.template get<int>("size") * Cfg.Bsz;
   Cfg.NReps = OptParser.template get<int>("nreps");
   Cfg.Detailed = OptParser.exists("detailed");

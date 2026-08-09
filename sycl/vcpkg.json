@@ -3,8 +3,20 @@
   "name": "ocl-sycl-examples",
   "version-string": "0.1.0",
   "builtin-baseline": "ea1a7396b05637a53bf23c078647ecc0edee4b80",
-  "dependencies": [
-    "cimg",
-    "libjpeg-turbo"
-  ]
+  "dependencies": [],
+  "features": {
+    "boost": {
+      "description": "Boost.Program_options command-line parser",
+      "dependencies": [
+        "boost-program-options"
+      ]
+    },
+    "cimg": {
+      "description": "Headless CImg image processing",
+      "dependencies": [
+        "cimg",
+        "libjpeg-turbo"
+      ]
+    }
+  }
 }

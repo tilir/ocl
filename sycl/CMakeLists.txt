@@ -21,7 +21,7 @@
 #------------------------------------------------------------------------------
 #
 #  Macros to control things:
-#  -DUSE_BOOST=1 if you have installed findable boost (for better option parser)
+#  -DUSE_BOOST=1 to use Boost.Program_options through vcpkg
 #  -DRUNHOST=1 run without GPU (SYCL as a host code)
 #  -DMEASURE_NORMAL=1 to measure with reference code
 #  -DVERIFY=1 to verify results (for instance that sorting actually sorted smth)
@@ -46,17 +46,19 @@
 cmake_minimum_required(VERSION 3.15)
 
 option(USE_CIMG "Build CImg-dependent examples" OFF)
+option(USE_BOOST "Use Boost.Program_options for command-line parsing" OFF)
 
-# CImg is supplied by the vcpkg manifest.  Select its toolchain before
-# project() initializes the compiler, but only for the explicitly requested
-# CImg build so the basic build remains dependency-manager independent.
-if(USE_CIMG)
+# Optional third-party libraries are supplied by manifest features. Select the
+# vcpkg toolchain before project() initializes the compiler, but only when an
+# explicitly requested feature needs it.
+if(USE_CIMG OR USE_BOOST)
   if(NOT VCPKG_ROOT AND DEFINED ENV{VCPKG_ROOT})
     set(VCPKG_ROOT "$ENV{VCPKG_ROOT}" CACHE PATH "Path to a vcpkg checkout")
   endif()
   if(NOT VCPKG_ROOT)
     message(FATAL_ERROR
-      "USE_CIMG requires vcpkg. Pass -DVCPKG_ROOT=/path/to/vcpkg "
+      "The requested USE_CIMG/USE_BOOST option requires vcpkg. Pass "
+      "-DVCPKG_ROOT=/path/to/vcpkg "
       "or define the VCPKG_ROOT environment variable.")
   endif()
 
@@ -69,11 +71,22 @@ if(USE_CIMG)
   if(DEFINED CMAKE_TOOLCHAIN_FILE AND
      NOT "${CMAKE_TOOLCHAIN_FILE}" STREQUAL "${_VCPKG_TOOLCHAIN}")
     message(FATAL_ERROR
-      "USE_CIMG selects the vcpkg toolchain, but CMAKE_TOOLCHAIN_FILE is "
+      "An optional dependency selects the vcpkg toolchain, but "
+      "CMAKE_TOOLCHAIN_FILE is "
       "already set to '${CMAKE_TOOLCHAIN_FILE}'. Use a fresh build directory.")
   endif()
   set(CMAKE_TOOLCHAIN_FILE "${_VCPKG_TOOLCHAIN}" CACHE FILEPATH
-      "vcpkg toolchain selected by USE_CIMG")
+      "vcpkg toolchain selected for optional dependencies")
+
+  set(_VCPKG_FEATURES)
+  if(USE_CIMG)
+    list(APPEND _VCPKG_FEATURES cimg)
+  endif()
+  if(USE_BOOST)
+    list(APPEND _VCPKG_FEATURES boost)
+  endif()
+  set(VCPKG_MANIFEST_FEATURES "${_VCPKG_FEATURES}" CACHE STRING
+      "vcpkg manifest features selected by project options" FORCE)
 endif()
 
 # icpx is the supported compiler for current oneAPI releases.  Select it by
@@ -103,7 +116,7 @@ if(USE_CIMG)
 endif()
 
 if(USE_BOOST)
-set(Boost_USE_MULTITHREADED ON)
+  find_package(Boost CONFIG REQUIRED COMPONENTS program_options)
 endif()
 
 if(USE_MKL)
@@ -119,15 +132,6 @@ endif()
 
 if(WIN32)
   add_compile_options(-EHsc)
-endif()
-
-if(USE_BOOST)
-find_package(Boost COMPONENTS
-             program_options
-             # other if required
-             REQUIRED)
-
-include_directories(SYSTEM ${Boost_INCLUDE_DIRS})
 endif()
 
 # function to build single kernel

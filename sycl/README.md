@@ -52,12 +52,13 @@ tested options default to `OFF`:
   a discoverable GoogleTest CMake package.
 - `USE_CIMG`: build the headless image-processing examples. This uses the
   checked-in vcpkg manifest and requires a bootstrapped vcpkg checkout.
+- `USE_BOOST`: use Boost.Program_options for command-line parsing. This uses
+  the checked-in vcpkg manifest and requires a bootstrapped vcpkg checkout.
 
 The following optional paths are retained but are experimental and currently
 unverified. They are not exercised by CI and are intentionally undocumented
 beyond their option names:
 
-- `USE_BOOST`: the `boost::program_options` argument parser.
 - `DUMP_SPIRV`: additional device-only SPIR-V output targets.
 
 Options can be combined. For example, a verified build that also measures the
@@ -94,6 +95,19 @@ These examples do not open windows. They write result images in the working
 directory by default. Use `-output=path.jpg` to select the destination or
 `-nooutput` for benchmark-only runs. Histogram image mode writes separate
 `-red`, `-green`, and `-blue` files beside the requested output path.
+
+To use the Boost.Program_options parser:
+
+```sh
+cmake -S . -B build-boost \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DUSE_BOOST=ON \
+  -DVCPKG_ROOT=/path/to/vcpkg
+cmake --build build-boost --parallel
+```
+
+`USE_BOOST` and `USE_CIMG` can be enabled together. The vcpkg manifest uses
+separate features, so each option installs only its own dependency set.
 
 The host-only unit tests can also be configured independently, without oneAPI:
 

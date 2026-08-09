@@ -72,10 +72,10 @@ constexpr int NBOXES = 30;
 constexpr int AMT_STEP = 1;
 
 struct Config {
-  bool RandImage, Detailed, Visualize, Quiet;
+  bool RandImage, Detailed, WriteOutput, Quiet;
   int RandImSz, LocSz;
   float Theta;
-  std::string ImagePath;
+  std::string ImagePath, OutputPath;
 };
 
 inline Config read_config(int argc, char **argv) {
@@ -86,7 +86,11 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<int>("amt", DEF_AMT, "rotate amount (degrees)");
   OptParser.template add<int>("lsz", DEF_LSZ, "local iteration space");
   OptParser.template add<int>("novis", DEF_NOVIS,
-                              "disable graphic visualization");
+                              "deprecated alias for nooutput");
+  OptParser.template add<int>("nooutput", DEF_NOVIS,
+                              "disable result image output");
+  OptParser.template add<std::string>("output", "rotate-output.jpg",
+                                      "result image path");
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
   OptParser.parse(argc, argv);
@@ -97,12 +101,14 @@ inline Config read_config(int argc, char **argv) {
   float Amt = OptParser.template get<int>("amt");
   Cfg.Theta = Amt * std::numbers::pi / 180.0;
   Cfg.LocSz = OptParser.template get<int>("lsz");
-  Cfg.Visualize = !OptParser.exists("novis");
+  Cfg.OutputPath = OptParser.template get<std::string>("output");
+  Cfg.WriteOutput =
+      !OptParser.exists("novis") && !OptParser.exists("nooutput");
   Cfg.Quiet = OptParser.exists("quiet");
   Cfg.Detailed = OptParser.exists("detailed");
   if (Cfg.Quiet) {
     Cfg.Quiet = true;
-    Cfg.Visualize = false; // quiet implies novis of course
+    Cfg.WriteOutput = false;
     qout.set(Cfg.Quiet);
   }
   return Cfg;
@@ -121,28 +127,27 @@ inline void dump_config_info(Config &Cfg) {
   qout << "Rotating angle (radians): " << Cfg.Theta << "\n";
   if (Cfg.Detailed)
     qout << "Detailed events\n";
-  if (Cfg.Visualize)
-    qout << "Screen visualization\n";
+  if (Cfg.WriteOutput)
+    qout << "Result image: " << Cfg.OutputPath << "\n";
 }
 
 inline void check_device_props(sycl::device D, Config &Cfg) {
-  if (!D.has(sycl::aspect::image))
+  if (!D.has(sycl::aspect::ext_intel_legacy_image))
     throw std::runtime_error("Image support required");
 
-  constexpr auto max_lsz = sycl::info::device::max_work_group_size;
-  const auto MLSZ = D.template get_info<max_lsz>();
+  const auto MLSZ =
+      D.get_info<sycl::info::device::max_work_group_size>();
   qout << "Max WG size: " << MLSZ << std::endl;
 
   if (Cfg.LocSz * Cfg.LocSz > MLSZ)
     throw std::runtime_error("Local work group of this size not supported");
 
-  constexpr auto max_gmem = sycl::info::device::global_mem_size;
   constexpr int bytes_to_kilobytes = 1024;
-  const auto MaxGMEM = D.template get_info<max_gmem>() / bytes_to_kilobytes;
+  const auto MaxGMEM = D.get_info<sycl::info::device::global_mem_size>() /
+                       bytes_to_kilobytes;
   qout << "Max global mem size: " << MaxGMEM << " kbytes" << std::endl;
 
-  constexpr auto max_lmem = sycl::info::device::local_mem_size;
-  const auto MaxLMEM = D.template get_info<max_lmem>();
+  const auto MaxLMEM = D.get_info<sycl::info::device::local_mem_size>();
   qout << "Max local mem size: " << MaxLMEM << " bytes" << std::endl;
 }
 
@@ -230,11 +235,10 @@ public:
 };
 
 template <typename Ty>
-void disp_tester(const Ty *Data, int ImW, int ImH,
-                 cimg_library::CImgDisplay &Disp) {
+ImageTy result_image(const Ty *Data, int ImW, int ImH) {
   ImageTy ResImg(ImW, ImH, 1, 3, 255);
   drawer::float4_to_img(Data, ResImg);
-  Disp.display(ResImg);
+  return ResImg;
 }
 
 template <typename RotateChildT> void test_sequence(int argc, char **argv) {
@@ -283,29 +287,10 @@ template <typename RotateChildT> void test_sequence(int argc, char **argv) {
     // pixel-to-pixel we may have different picture, which is fine.
 #endif
 
-    if (Cfg.Visualize) {
-#if defined(SHOW_ORIG)
-      cimg_library::CImgDisplay MainDisp(Image, "Rotateing image source");
-#endif
-#if defined(MEASURE_NORMAL)
-      cimg_library::CImgDisplay ResDispH(ImW, ImH, "Image result: host", 0);
-      disp_tester(TesterH.data(), ImW, ImH, ResDispH);
-#endif
-      cimg_library::CImgDisplay ResDisp(ImW, ImH, "Image result: GPU", 0);
-      disp_tester(Tester.data(), ImW, ImH, ResDisp);
-      while (!ResDisp.is_closed()) {
-        cimg_library::cimg::wait(20);
-        int Inc = 0;
-        if (ResDisp.is_keyARROWUP())
-          Inc = rotate::AMT_STEP;
-        else if (ResDisp.is_keyARROWDOWN())
-          Inc = -rotate::AMT_STEP;
-        if (Inc != 0) {
-          Cfg.Theta += Inc * std::numbers::pi / 180.0;
-          Tester.calculate(SrcBuffer.data(), Cfg.Theta);
-          disp_tester(Tester.data(), ImW, ImH, ResDisp);
-        }
-      }
+    if (Cfg.WriteOutput) {
+      auto Result = result_image(Tester.data(), ImW, ImH);
+      Result.save(Cfg.OutputPath.c_str());
+      qout << "Wrote " << Cfg.OutputPath << "\n";
     }
   } catch (sycl::exception const &err) {
     std::cerr << "SYCL ERROR: " << err.what() << "\n";

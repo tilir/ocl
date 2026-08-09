@@ -92,9 +92,9 @@ enum class Starting {
 };
 
 struct Config {
-  bool RandMachine, Detailed, Visualize, Quiet, LocOverflow = false;
+  bool RandMachine, Detailed, WriteOutput, Quiet, LocOverflow = false;
   int LocSz, ImW, ImH;
-  std::string BoolMachinePath, ImagePath;
+  std::string BoolMachinePath, ImagePath, OutputPath;
   Starting InitType;
 };
 
@@ -111,7 +111,11 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<int>("lsz", DEF_LSZ, "local iteration space");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
   OptParser.template add<int>("novis", DEF_NOVIS,
-                              "disable graphic visualization");
+                              "deprecated alias for nooutput");
+  OptParser.template add<int>("nooutput", DEF_NOVIS,
+                              "disable result image output");
+  OptParser.template add<std::string>("output", "boolmachine-output.jpg",
+                                      "result image path");
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
   OptParser.parse(argc, argv);
 
@@ -132,11 +136,13 @@ inline Config read_config(int argc, char **argv) {
       OptParser.exists("randmachine") || Cfg.BoolMachinePath.empty();
   Cfg.LocSz = OptParser.template get<int>("lsz");
   Cfg.Detailed = OptParser.exists("detailed");
-  Cfg.Visualize = !OptParser.exists("novis");
+  Cfg.OutputPath = OptParser.template get<std::string>("output");
+  Cfg.WriteOutput =
+      !OptParser.exists("novis") && !OptParser.exists("nooutput");
   Cfg.Quiet = OptParser.exists("quiet");
 
   if (Cfg.Quiet) {
-    Cfg.Visualize = false; // quiet implies novis of course
+    Cfg.WriteOutput = false;
     qout.set(Cfg.Quiet);
   }
   return Cfg;
@@ -154,8 +160,8 @@ inline void dump_config_info(Config &Cfg) {
   qout << "Local size: " << Cfg.LocSz << "\n";
   if (Cfg.Detailed)
     qout << "Detailed events\n";
-  if (Cfg.Visualize)
-    qout << "Screen visualization\n";
+  if (Cfg.WriteOutput)
+    qout << "Result image: " << Cfg.OutputPath << "\n";
 }
 
 class BoolMachineTy {
@@ -199,23 +205,22 @@ public:
 };
 
 inline void check_device_props(sycl::device D, Config &Cfg, BoolMachineTy &BM) {
-  if (!D.has(sycl::aspect::image))
+  if (!D.has(sycl::aspect::ext_intel_legacy_image))
     throw std::runtime_error("Image support required");
 
-  constexpr auto MaxLocSz = sycl::info::device::max_work_group_size;
-  const auto MLSZ = D.template get_info<MaxLocSz>();
+  const auto MLSZ =
+      D.get_info<sycl::info::device::max_work_group_size>();
   qout << "Max WG size: " << MLSZ << std::endl;
 
   if (Cfg.LocSz * Cfg.LocSz > MLSZ)
     throw std::runtime_error("Local work group of this size not supported");
 
-  constexpr auto MaxGmem = sycl::info::device::global_mem_size;
   constexpr int bytes_to_kilobytes = 1024;
-  const auto MaxGlobalMEM = D.template get_info<MaxGmem>() / bytes_to_kilobytes;
+  const auto MaxGlobalMEM = D.get_info<sycl::info::device::global_mem_size>() /
+                            bytes_to_kilobytes;
   qout << "Max global mem size: " << MaxGlobalMEM << " kbytes" << std::endl;
 
-  constexpr auto MaxLmem = sycl::info::device::local_mem_size;
-  const auto MaxLocalMEM = D.template get_info<MaxLmem>();
+  const auto MaxLocalMEM = D.get_info<sycl::info::device::local_mem_size>();
   qout << "Max local mem size: " << MaxLocalMEM << " bytes" << std::endl;
 }
 
@@ -358,23 +363,11 @@ public:
     FstActive = true;
   }
 
-  void disp_dst(cimg_library::CImgDisplay &Disp) {
-    unsigned char black[1] = {0};
-    unsigned char white[1] = {255};
+  ImageTy result_image() {
     MachineCellTy *Dst = FstActive ? SndBuffer_.data() : FstBuffer_.data();
     ImageTy ResImg(ImW_, ImH_, 1, 1, 255); // W x H x 1 with 1 color depth
     drawer::scalar_to_img<MachineCellTy>(Dst, ResImg);
-    ResImg.draw_text(ImW_ - 200, ImH_ - 13 * 6, " down : one step of machine ",
-                     white, black, /* opacity */ 1, /* font */ 13);
-    ResImg.draw_text(ImW_ - 200, ImH_ - 13 * 5, " f : fast forward ", white,
-                     black, /* opacity */ 1, /* font */ 13);
-    ResImg.draw_text(ImW_ - 200, ImH_ - 13 * 4,
-                     " r : reinit machine and image ", white, black,
-                     /* opacity */ 1, /* font */ 13);
-    ResImg.draw_text(ImW_ - 200, ImH_ - 13 * 3,
-                     " i : reinit image, keep machine ", white, black,
-                     /* opacity */ 1, /* font */ 13);
-    Disp.display(ResImg);
+    return ResImg;
   }
 
   using CalcDataTy = std::pair<unsigned, unsigned long long>;
@@ -440,51 +433,10 @@ void test_sequence(int argc, char **argv) {
 // TODO: check here
 #endif
 
-    if (Cfg.Visualize) {
-#if defined(SHOW_ORIG)
-      cimg_library::CImgDisplay MainDisp(Image, "BoolMachine image source");
-#endif
-#if defined(MEASURE_NORMAL)
-      cimg_library::CImgDisplay ResDispH(TesterH.width(), TesterH.height(),
-                                         "BoolMachine host result", 0);
-      TesterH.disp_dst(ResDispH);
-#endif
-      cimg_library::CImgDisplay ResDisp(Tester.width(), Tester.height(),
-                                        "BoolMachine image result", 0);
-      Tester.disp_dst(ResDisp);
-      while (!ResDisp.is_closed()) {
-        cimg_library::cimg::wait(50);
-        bool Updated = false;
-        // key down for one calcualtion
-        if (ResDisp.is_keyARROWDOWN()) {
-          Tester.calculate(BM);
-          Updated = true;
-        }
-        // 'r' for bool machine re-generate
-        // image also re-inited
-        if (ResDisp.is_key(cimg_library::cimg::keyR)) {
-          BM = boolmachine::init_boolmachine(Cfg);
-          Tester.reinit();
-          Tester.calculate(BM);
-          Updated = true;
-        }
-        // 'i' for image reload with same machine
-        if (ResDisp.is_key(cimg_library::cimg::keyI)) {
-          Tester.reinit();
-          Tester.calculate(BM);
-          Updated = true;
-        }
-        // 'f' for 'fast forward'
-        if (ResDisp.is_key(cimg_library::cimg::keyF)) {
-          for (int I = 0; I < boolmachine::FF_ITER_COUNT; ++I)
-            Tester.calculate(BM);
-          Updated = true;
-        }
-        if (Updated) {
-          Tester.disp_dst(ResDisp);
-          ResDisp.flush();
-        }
-      }
+    if (Cfg.WriteOutput) {
+      auto Result = Tester.result_image();
+      Result.save(Cfg.OutputPath.c_str());
+      qout << "Wrote " << Cfg.OutputPath << "\n";
     }
 
   } catch (sycl::exception const &err) {

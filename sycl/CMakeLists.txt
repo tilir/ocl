@@ -45,6 +45,37 @@
 
 cmake_minimum_required(VERSION 3.15)
 
+option(USE_CIMG "Build CImg-dependent examples" OFF)
+
+# CImg is supplied by the vcpkg manifest.  Select its toolchain before
+# project() initializes the compiler, but only for the explicitly requested
+# CImg build so the basic build remains dependency-manager independent.
+if(USE_CIMG)
+  if(NOT VCPKG_ROOT AND DEFINED ENV{VCPKG_ROOT})
+    set(VCPKG_ROOT "$ENV{VCPKG_ROOT}" CACHE PATH "Path to a vcpkg checkout")
+  endif()
+  if(NOT VCPKG_ROOT)
+    message(FATAL_ERROR
+      "USE_CIMG requires vcpkg. Pass -DVCPKG_ROOT=/path/to/vcpkg "
+      "or define the VCPKG_ROOT environment variable.")
+  endif()
+
+  set(_VCPKG_TOOLCHAIN "${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake")
+  if(NOT EXISTS "${_VCPKG_TOOLCHAIN}")
+    message(FATAL_ERROR
+      "VCPKG_ROOT does not point to a bootstrapped vcpkg checkout: "
+      "${_VCPKG_TOOLCHAIN} was not found.")
+  endif()
+  if(DEFINED CMAKE_TOOLCHAIN_FILE AND
+     NOT "${CMAKE_TOOLCHAIN_FILE}" STREQUAL "${_VCPKG_TOOLCHAIN}")
+    message(FATAL_ERROR
+      "USE_CIMG selects the vcpkg toolchain, but CMAKE_TOOLCHAIN_FILE is "
+      "already set to '${CMAKE_TOOLCHAIN_FILE}'. Use a fresh build directory.")
+  endif()
+  set(CMAKE_TOOLCHAIN_FILE "${_VCPKG_TOOLCHAIN}" CACHE FILEPATH
+      "vcpkg toolchain selected by USE_CIMG")
+endif()
+
 # icpx is the supported compiler for current oneAPI releases.  Select it by
 # default while still allowing an explicit toolchain/compiler on the command
 # line to take precedence.
@@ -63,6 +94,13 @@ option(MEASURE_NORMAL "Measure the reference host implementation" OFF)
 option(BUILD_HOST_TESTS "Build queue-free GoogleTest unit tests" OFF)
 option(USE_MKL "Build oneMKL-dependent kernels" OFF)
 option(VERIFY "Verify device results against a reference result" OFF)
+
+find_package(Threads REQUIRED)
+
+if(USE_CIMG)
+  find_package(CImg CONFIG REQUIRED)
+  find_package(JPEG REQUIRED)
+endif()
 
 if(USE_BOOST)
 set(Boost_USE_MULTITHREADED ON)
@@ -96,13 +134,15 @@ endif()
 # RUNHOST and MEASURE_NORMAL env consumed here
 include(cmake/buildv.cmake)
 
-set(ROOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
-
 # interface testers library
 add_library(testers-frame INTERFACE)
 target_include_directories(testers-frame INTERFACE framework)
 if(USE_CIMG)
-target_include_directories(testers-frame INTERFACE ${ROOT_DIR}/cimg)
+  target_compile_definitions(testers-frame INTERFACE
+    CIMG_ENABLE=1
+    cimg_display=0
+    cimg_use_jpeg=1)
+  target_link_libraries(testers-frame INTERFACE CImg::CImg JPEG::JPEG)
 endif()
 
 # enable testing shall go before add_subdir

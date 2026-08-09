@@ -61,7 +61,7 @@ public:
     int HalfWidth = FiltSize / 2;
 
     sycl::buffer<sycl::float4, 1> FiltBuffer(DataSize);
-    auto FiltHostAcc = FiltBuffer.template get_access<sycl_write>();
+    auto FiltHostAcc = FiltBuffer.get_host_access(sycl::write_only);
     const float *FiltData = Filt.data();
     for (int I = 0; I < DataSize; ++I) {
       float FiltChannel = FiltData[I];
@@ -86,7 +86,7 @@ public:
     // ........
     const int LMEM = LSZ + HalfWidth * 2;
     sycl::range<2> LocalMemorySize{LMEM, LMEM};
-    using LTy = sycl::accessor<sycl::float4, 2, sycl_read_write, sycl_local>;
+    using LTy = sycl::local_accessor<sycl::float4, 2>;
 
     auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
       ImReadTy InPtr(Src, Cgh);

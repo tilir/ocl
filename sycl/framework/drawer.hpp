@@ -14,12 +14,10 @@
 
 #include <sycl/sycl.hpp>
 #include <algorithm>
+#include <filesystem>
 #include <numeric>
 
-// clang-format off
-#define cimg_use_jpeg
 #include "CImg.h"
-// clang-format on
 
 #include "dice.hpp"
 
@@ -27,26 +25,32 @@ using ImageTy = cimg_library::CImg<unsigned char>;
 
 namespace drawer {
 
+inline std::string suffixed_path(const std::string &Path,
+                                 const std::string &Suffix) {
+  const std::filesystem::path P(Path);
+  return (P.parent_path() / (P.stem().string() + Suffix + P.extension().string()))
+      .string();
+}
+
 static const unsigned char red[] = {255, 0, 0};
 static const unsigned char green[] = {0, 255, 0};
 static const unsigned char blue[] = {0, 0, 255};
 
-// display buffer in histogramm mode
+// Render a histogram buffer to an image.
 template <typename T>
-void disp_buffer(cimg_library::CImgDisplay &Display, const T *Buf, int Width,
-                 int Height, const unsigned char *Cl) {
-  double Ddw = Display.width();
-  double Ddh = Display.height();
-  double Hmult = Ddh / Height;
-  double Wmult = Ddw / Width;
-  ImageTy Img(Ddw, Ddh, 1, 3, 255);
+ImageTy histogram_image(const T *Buf, int Width, int Height, int ImageWidth,
+                        int ImageHeight, const unsigned char *Cl) {
+  const double Hmult = static_cast<double>(ImageHeight) / Height;
+  const double Wmult = static_cast<double>(ImageWidth) / Width;
+  ImageTy Img(ImageWidth, ImageHeight, 1, 3, 255);
   for (int I = 0; I < Width; ++I) {
     int BarHeight = Buf[I] * Hmult;
     int Xstart = I * Wmult;
     int Xfin = (I + 1) * Wmult;
-    Img.draw_rectangle(Xstart, Ddh, Xfin, Ddh - BarHeight, Cl, 1.0f, ~0U);
+    Img.draw_rectangle(Xstart, ImageHeight, Xfin, ImageHeight - BarHeight, Cl,
+                       1.0f, ~0U);
   }
-  Img.display(Display);
+  return Img;
 }
 
 constexpr float Normalize = 255.0f;

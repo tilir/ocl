@@ -76,9 +76,9 @@ constexpr int DEF_DETAILED = 0;
 constexpr int DEF_QUIET = 0;
 
 struct Config {
-  bool Vis, Zero, Detailed, Quiet;
+  bool Vis, Zero, Detailed, Quiet, WriteOutput;
   int Block, Sz, HistSz, GlobSz, LocSz, BWidth;
-  std::string Image;
+  std::string Image, OutputPath;
 };
 
 inline Config read_config(int argc, char **argv) {
@@ -96,6 +96,9 @@ inline Config read_config(int argc, char **argv) {
                                       "pass image path to load image");
   OptParser.template add<int>("bwidth", DEF_BWIDTH,
                               "bin width for hist visualization");
+  OptParser.template add<std::string>("output", "histogram-output.jpg",
+                                      "histogram image path");
+  OptParser.template add<int>("nooutput", 0, "disable histogram image output");
   OptParser.template add<int>("zero", DEF_ZEROOUT, "fill data with zeroes");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
   OptParser.template add<int>("quiet", DEF_QUIET, "detailed event view");
@@ -108,6 +111,8 @@ inline Config read_config(int argc, char **argv) {
   Cfg.GlobSz = OptParser.template get<int>("gsz") * Cfg.Block;
   Cfg.LocSz = OptParser.template get<int>("lsz");
   Cfg.BWidth = OptParser.template get<int>("bwidth");
+  Cfg.OutputPath = OptParser.template get<std::string>("output");
+  Cfg.WriteOutput = !OptParser.exists("nooutput");
   Cfg.Vis = OptParser.exists("vis");
   Cfg.Zero = OptParser.exists("zero");
   Cfg.Detailed = OptParser.exists("detailed");
@@ -115,6 +120,7 @@ inline Config read_config(int argc, char **argv) {
 
   if (Cfg.Quiet) {
     Cfg.Vis = false; // quiet implies novis of course
+    Cfg.WriteOutput = false;
     qout.set(Cfg.Quiet);
   }
 
@@ -142,6 +148,8 @@ inline void dump_config_info(Config &Cfg) {
   qout << "Local size: " << Cfg.LocSz << std::endl;
   if (Cfg.Vis)
     qout << "Visual mode" << std::endl;
+  if (!Cfg.Image.empty() && Cfg.WriteOutput)
+    qout << "Histogram images: " << Cfg.OutputPath << std::endl;
   if (Cfg.Detailed)
     qout << "Detailed events" << std::endl;
 }
@@ -268,8 +276,6 @@ void cimg_hist_sequence(sycl::queue &Q, hist::Config Cfg) {
   cimg_library::CImg<unsigned char> Image(Cfg.Image.c_str());
   Cfg.Sz = Image.width() * Image.height();
   qout << "Overriding size with image size " << Cfg.Sz << std::endl;
-  cimg_library::CImgDisplay MainDisp(Image, "Histogram image source");
-
   // RGB channels
   std::vector<Ty> DataR(Image.data(), Image.data() + Cfg.Sz);
   std::vector<Ty> DataG(Image.data() + Cfg.Sz, Image.data() + 2 * Cfg.Sz);
@@ -285,21 +291,27 @@ void cimg_hist_sequence(sycl::queue &Q, hist::Config Cfg) {
       BMaxIt == TesterB.endBins())
     throw std::runtime_error("Empty bins");
 
+  if (!Cfg.WriteOutput)
+    return;
+
   constexpr int DispHeight = 400;
-  cimg_library::CImgDisplay RDisp(Cfg.HistSz * Cfg.BWidth, DispHeight,
-                                  "Histogram red channel", 0);
-  cimg_library::CImgDisplay GDisp(Cfg.HistSz * Cfg.BWidth, DispHeight,
-                                  "Histogram green channel", 0);
-  cimg_library::CImgDisplay BDisp(Cfg.HistSz * Cfg.BWidth, DispHeight,
-                                  "Histogram blue channel", 0);
-  drawer::disp_buffer(RDisp, TesterR.dataBins(), TesterR.sizeBins(), *RMaxIt,
-                      drawer::red);
-  drawer::disp_buffer(GDisp, TesterG.dataBins(), TesterG.sizeBins(), *GMaxIt,
-                      drawer::green);
-  drawer::disp_buffer(BDisp, TesterB.dataBins(), TesterB.sizeBins(), *BMaxIt,
-                      drawer::blue);
-  while (!MainDisp.is_closed())
-    cimg_library::cimg::wait(20);
+  const int DispWidth = Cfg.HistSz * Cfg.BWidth;
+  auto RImage = drawer::histogram_image(TesterR.dataBins(), TesterR.sizeBins(),
+                                        *RMaxIt, DispWidth, DispHeight,
+                                        drawer::red);
+  auto GImage = drawer::histogram_image(TesterG.dataBins(), TesterG.sizeBins(),
+                                        *GMaxIt, DispWidth, DispHeight,
+                                        drawer::green);
+  auto BImage = drawer::histogram_image(TesterB.dataBins(), TesterB.sizeBins(),
+                                        *BMaxIt, DispWidth, DispHeight,
+                                        drawer::blue);
+  const auto RPath = drawer::suffixed_path(Cfg.OutputPath, "-red");
+  const auto GPath = drawer::suffixed_path(Cfg.OutputPath, "-green");
+  const auto BPath = drawer::suffixed_path(Cfg.OutputPath, "-blue");
+  RImage.save(RPath.c_str());
+  GImage.save(GPath.c_str());
+  BImage.save(BPath.c_str());
+  qout << "Wrote " << RPath << ", " << GPath << ", and " << BPath << "\n";
 }
 #endif
 

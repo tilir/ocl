@@ -88,7 +88,7 @@ public:
     sycl::range<2> LocalMemorySize{LMEM, LMEM};
     using ImAccTy = sycl::accessor<sycl::float4, 2, sycl_read, sycl_image>;
     using ImWriteTy = sycl::accessor<sycl::float4, 2, sycl_write, sycl_image>;
-    using LTy = sycl::accessor<sycl::float4, 2, sycl_read_write, sycl_local>;
+    using LTy = sycl::local_accessor<sycl::float4, 2>;
 
     sycl::kernel_id KId = sycl::get_kernel_id<filter_2d_local_spec>();
     sycl::kernel_bundle KbSrc =

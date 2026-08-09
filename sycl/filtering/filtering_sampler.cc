@@ -86,7 +86,7 @@ public:
 
     sycl::buffer<sycl::float4, 1> FiltBuffer(DataSize);
     {
-      auto FiltHostAcc = FiltBuffer.template get_access<sycl_write>();
+      auto FiltHostAcc = FiltBuffer.get_host_access(sycl::write_only);
       const float *FiltData = Filt.data();
       for (int I = 0; I < DataSize; ++I) {
         float FiltChannel = FiltData[I];

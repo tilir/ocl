@@ -47,7 +47,7 @@ public:
 
     sycl::buffer<MachineCellTy, 1> BufBM(BoolMachineTy::NELTS);
     {
-      auto FiltHostAcc = BufBM.template get_access<sycl_write>();
+      auto FiltHostAcc = BufBM.get_host_access(sycl::write_only);
       const MachineCellTy *BMData = BM.data();
       // TODO: copy BM data to accessor
     }

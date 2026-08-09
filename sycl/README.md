@@ -19,8 +19,8 @@ matrix multiplication, histograms, and reductions.
 - `scripts`: benchmark collection and plotting helpers.
 - `txt`: notes and supporting material.
 
-The `filtering`, `rotate`, and `boolmachines` directories belong to the
-experimental CImg-dependent path and are not part of the basic build.
+The `filtering`, `rotate`, and `boolmachines` directories use CImg and are not
+part of the basic build.
 
 ## Config & build
 
@@ -50,12 +50,13 @@ tested options default to `OFF`:
 - `INORD`: create in-order SYCL queues for all targets.
 - `BUILD_HOST_TESTS`: build the queue-free GoogleTest unit tests. This requires
   a discoverable GoogleTest CMake package.
+- `USE_CIMG`: build the headless image-processing examples. This uses the
+  checked-in vcpkg manifest and requires a bootstrapped vcpkg checkout.
 
 The following optional paths are retained but are experimental and currently
 unverified. They are not exercised by CI and are intentionally undocumented
 beyond their option names:
 
-- `USE_CIMG`: CImg-dependent examples.
 - `USE_BOOST`: the `boost::program_options` argument parser.
 - `DUMP_SPIRV`: additional device-only SPIR-V output targets.
 
@@ -76,6 +77,23 @@ To build the oneMKL examples:
 cmake -S . -B build-mkl -DCMAKE_BUILD_TYPE=Release -DUSE_MKL=ON
 cmake --build build-mkl --parallel
 ```
+
+To build the CImg examples, point CMake at a bootstrapped vcpkg checkout. Use a
+fresh build directory because enabling CImg selects the vcpkg toolchain before
+compiler initialization:
+
+```sh
+cmake -S . -B build-cimg \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DUSE_CIMG=ON \
+  -DVCPKG_ROOT=/path/to/vcpkg
+cmake --build build-cimg --parallel
+```
+
+These examples do not open windows. They write result images in the working
+directory by default. Use `-output=path.jpg` to select the destination or
+`-nooutput` for benchmark-only runs. Histogram image mode writes separate
+`-red`, `-green`, and `-blue` files beside the requested output path.
 
 The host-only unit tests can also be configured independently, without oneAPI:
 

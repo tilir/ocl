@@ -81,10 +81,10 @@ constexpr int MAXVAL = 16;
 constexpr int NBOXES = 30;
 
 struct Config {
-  bool Detailed, RandImage = false, RandFilter = false, Visualize = true,
+  bool Detailed, RandImage = false, RandFilter = false, WriteOutput = true,
                  Quiet = false, LocOverflow = false;
   int LocSz, RandImSz, RandFiltSz;
-  std::string ImagePath, FilterPath;
+  std::string ImagePath, FilterPath, OutputPath;
 };
 
 inline Config read_config(int argc, char **argv) {
@@ -98,7 +98,11 @@ inline Config read_config(int argc, char **argv) {
   OptParser.template add<int>("lsz", DEF_LSZ, "local iteration space");
   OptParser.template add<int>("detailed", DEF_DETAILED, "detailed event view");
   OptParser.template add<int>("novis", DEF_NOVIS,
-                              "disable graphic visualization");
+                              "deprecated alias for nooutput");
+  OptParser.template add<int>("nooutput", DEF_NOVIS,
+                              "disable result image output");
+  OptParser.template add<std::string>("output", "filtering-output.jpg",
+                                      "result image path");
   OptParser.template add<int>("quiet", DEF_QUIET, "quiet mode for bulk runs");
   OptParser.parse(argc, argv);
 
@@ -110,11 +114,12 @@ inline Config read_config(int argc, char **argv) {
   Cfg.RandFiltSz = OptParser.template get<int>("randfilter");
   Cfg.RandImage = OptParser.exists("randboxes");
   Cfg.RandImSz = OptParser.template get<int>("randboxes");
-  if (OptParser.exists("novis"))
-    Cfg.Visualize = false;
+  Cfg.OutputPath = OptParser.template get<std::string>("output");
+  if (OptParser.exists("novis") || OptParser.exists("nooutput"))
+    Cfg.WriteOutput = false;
   if (OptParser.exists("quiet")) {
     Cfg.Quiet = true;
-    Cfg.Visualize = false; // quiet implies novis of course
+    Cfg.WriteOutput = false;
     qout.set(Cfg.Quiet);
   }
   return Cfg;
@@ -134,29 +139,28 @@ inline void dump_config_info(Config &Cfg) {
   qout << "Local size: " << Cfg.LocSz << "\n";
   if (Cfg.Detailed)
     qout << "Detailed events\n";
-  if (Cfg.Visualize)
-    qout << "Screen visualization\n";
+  if (Cfg.WriteOutput)
+    qout << "Result image: " << Cfg.OutputPath << "\n";
 }
 
 inline void check_device_props(sycl::device D, Config &Cfg,
                                drawer::Filter &Filt) {
-  if (!D.has(sycl::aspect::image))
+  if (!D.has(sycl::aspect::ext_intel_legacy_image))
     throw std::runtime_error("Image support required");
 
-  constexpr auto max_lsz = sycl::info::device::max_work_group_size;
-  const auto MLSZ = D.template get_info<max_lsz>();
+  const auto MLSZ =
+      D.get_info<sycl::info::device::max_work_group_size>();
   qout << "Max WG size: " << MLSZ << std::endl;
 
   if (Cfg.LocSz * Cfg.LocSz > MLSZ)
     throw std::runtime_error("Local work group of this size not supported");
 
-  constexpr auto max_gmem = sycl::info::device::global_mem_size;
   constexpr int bytes_to_kilobytes = 1024;
-  const auto MaxGMEM = D.template get_info<max_gmem>() / bytes_to_kilobytes;
+  const auto MaxGMEM = D.get_info<sycl::info::device::global_mem_size>() /
+                       bytes_to_kilobytes;
   qout << "Max global mem size: " << MaxGMEM << " kbytes" << std::endl;
 
-  constexpr auto max_lmem = sycl::info::device::local_mem_size;
-  const auto MaxLMEM = D.template get_info<max_lmem>();
+  const auto MaxLMEM = D.get_info<sycl::info::device::local_mem_size>();
   qout << "Max local mem size: " << MaxLMEM << " bytes" << std::endl;
 
   int FiltSize = Filt.sqrt_size();
@@ -357,17 +361,11 @@ template <typename FilterChildT> void test_sequence(int argc, char **argv) {
     auto Tester = single_filter_sequence<FilterChildT>(Q, Cfg, SrcBuffer.data(),
                                                        ImW, ImH, Filt);
 
-    // display source and result pictures
-    if (Cfg.Visualize) {
-      cimg_library::CImgDisplay MainDisp(Image, "Filtering image source");
-      cimg_library::CImgDisplay ResDisp(ImW, ImH, "Filtering image result", 0);
-
+    if (Cfg.WriteOutput) {
       ImageTy ResImg(ImW, ImH, 1, 3, 255);
       drawer::float4_to_img(Tester.data(), ResImg);
-      ResDisp.display(ResImg);
-
-      while (!MainDisp.is_closed())
-        cimg_library::cimg::wait(20);
+      ResImg.save(Cfg.OutputPath.c_str());
+      qout << "Wrote " << Cfg.OutputPath << "\n";
     }
   } catch (sycl::exception const &err) {
     std::cerr << "SYCL ERROR: " << err.what() << "\n";

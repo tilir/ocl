@@ -41,6 +41,5 @@ if(USE_BOOST)
 endif()
 if(USE_CIMG)
   target_compile_options(${KERNEL} PUBLIC "-Wno-pointer-to-int-cast")
-  target_compile_definitions(${KERNEL} PRIVATE CIMG_ENABLE=1)
 endif()
 endfunction() # builds

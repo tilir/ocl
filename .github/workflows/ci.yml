@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  icpx-build:
+    name: icpx build (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: basic
+            options: -DVERIFY=OFF -DMEASURE_NORMAL=OFF
+          - name: verify
+            options: -DVERIFY=ON -DMEASURE_NORMAL=OFF
+          - name: measure-and-verify
+            options: -DVERIFY=ON -DMEASURE_NORMAL=ON
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add Intel oneAPI repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gpg-agent wget
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+            | gpg --dearmor \
+            | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
+            | sudo tee /etc/apt/sources.list.d/oneAPI.list
+
+      - name: Install Intel oneAPI compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y intel-oneapi-compiler-dpcpp-cpp
+
+      - name: Configure and build
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          cmake -S sycl -B build-ci \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS=-Werror=deprecated-declarations \
+            -DUSE_CIMG=OFF \
+            -DUSE_BOOST=OFF \
+            -DUSE_MKL=OFF \
+            ${{ matrix.options }}
+          cmake --build build-ci --parallel 2
+
+  host-unit-tests:
+    name: Host unit tests
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GoogleTest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtest-dev
+
+      - name: Configure, build, and test
+        run: |
+          cmake -S sycl/tests -B build-host-tests -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-host-tests --parallel 2
+          ctest --test-dir build-host-tests --output-on-failure

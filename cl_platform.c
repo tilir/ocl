@@ -12,6 +12,7 @@
 #include "CL/cl.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 struct platforms_t {
   cl_uint n;

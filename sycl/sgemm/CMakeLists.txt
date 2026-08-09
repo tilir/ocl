@@ -27,10 +27,10 @@ buildv(matmult_usm matmult_system.cc "USM_ALLOC=1")
 buildv(matmult_local_nobarrier matmult_local.cc "NOBARRIER=1")
 
 if(USE_MKL)
-buildv(matmult_mkl matmult.cc)
-buildv(matmult_mkl_trans matmult.cc "MKLTRANS=1")
-target_link_libraries(matmult_mkl $<LINK_ONLY:MKL::MKL_DPCPP>)
-target_link_libraries(matmult_mkl_trans $<LINK_ONLY:MKL::MKL_DPCPP>)
+buildv(matmult_mkl matmult_mkl.cc)
+buildv(matmult_mkl_trans matmult_mkl.cc "MKLTRANS=1")
+target_link_libraries(matmult_mkl PRIVATE MKL::MKL_SYCL::BLAS)
+target_link_libraries(matmult_mkl_trans PRIVATE MKL::MKL_SYCL::BLAS)
 endif()
 
 set(TESTING  

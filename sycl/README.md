@@ -32,6 +32,12 @@ with Ninja:
     cmake -S . -B build -DCMAKE_CXX_COMPILER=icpx
     cmake --build build
 
+To build the oneMKL examples, initialize oneAPI and enable MKL:
+
+    source /opt/intel/oneapi/setvars.sh
+    cmake -S . -B build-mkl -DUSE_MKL=ON
+    cmake --build build-mkl
+
 Note that on Windows you may need cmake > 3.20
 
 ### Framework reference

@@ -60,6 +60,7 @@ if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
 endif()
 
 option(MEASURE_NORMAL "Measure the reference host implementation" OFF)
+option(USE_MKL "Build oneMKL-dependent kernels" OFF)
 option(VERIFY "Verify device results against a reference result" OFF)
 
 if(USE_BOOST)
@@ -67,7 +68,14 @@ set(Boost_USE_MULTITHREADED ON)
 endif()
 
 if(USE_MKL)
-find_package(MKL CONFIG REQUIRED)
+  find_package(MKL CONFIG QUIET)
+  if(NOT MKL_FOUND)
+    message(FATAL_ERROR
+      "oneMKL was requested but its CMake package was not found. "
+      "Initialize the oneAPI environment first, for example:\n"
+      "  source /opt/intel/oneapi/setvars.sh\n"
+      "Then run CMake again (or set MKL_DIR explicitly).")
+  endif()
 endif()
 
 if(WIN32)

@@ -60,6 +60,7 @@ if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
 endif()
 
 option(MEASURE_NORMAL "Measure the reference host implementation" OFF)
+option(BUILD_HOST_TESTS "Build queue-free GoogleTest unit tests" OFF)
 option(USE_MKL "Build oneMKL-dependent kernels" OFF)
 option(VERIFY "Verify device results against a reference result" OFF)
 
@@ -107,6 +108,10 @@ endif()
 # enable testing shall go before add_subdir
 # https://stackoverflow.com/questions/30250494/ctest-not-detecting-tests
 enable_testing()
+
+if(BUILD_HOST_TESTS)
+  add_subdirectory(tests)
+endif()
 
 # vector additions
 add_subdirectory(vadd)

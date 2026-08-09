@@ -41,6 +41,7 @@
 #endif
 
 #include "testers.hpp"
+#include "host_reference.hpp"
 
 namespace sycltesters {
 
@@ -127,7 +128,7 @@ template <typename T> struct ReductionHost : public Reduction<T> {
   ReductionHost(sycl::queue &DeviceQueue, EBundleTy ExeBundle)
       : Reduction<T>(DeviceQueue, ExeBundle) {}
   EvtRet_t operator()(const T *Data, size_t NumData, T &Result) override {
-    Result = std::reduce(Data, Data + NumData);
+    Result = host_reference::reduce(Data, NumData);
     return {}; // nothing to construct as event
   }
 };

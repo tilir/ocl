@@ -58,6 +58,7 @@
 #include "drawer.hpp"
 #endif
 #include "testers.hpp"
+#include "host_reference.hpp"
 
 namespace sycltesters {
 
@@ -164,10 +165,7 @@ template <typename T> struct HistogrammHost : public Histogramm<T> {
   HistogrammHost(sycl::queue &DeviceQueue) : Histogramm<T>(DeviceQueue) {}
   EvtRet_t operator()(const T *Data, T *Bins, int NumData,
                       int NumBins) override {
-    for (int i = 0; i < NumData; i++) {
-      assert(Data[i] < NumBins);
-      Bins[Data[i]] += 1;
-    }
+    host_reference::histogram(Data, Bins, NumData, NumBins);
     return {}; // nothing to construct as event
   }
 };

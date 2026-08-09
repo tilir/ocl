@@ -35,6 +35,7 @@
 #endif
 
 #include "testers.hpp"
+#include "host_reference.hpp"
 
 constexpr int DEF_SIZE = 20;
 constexpr int DEF_BLOCK_SIZE = 256;
@@ -137,7 +138,7 @@ public:
       }
     }
 #else
-    std::sort(Vec, Vec + Sz);
+    host_reference::sort(Vec, Sz);
 #endif
     return {}; // nothing to construct as event
   }

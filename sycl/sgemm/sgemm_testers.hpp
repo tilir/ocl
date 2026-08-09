@@ -39,6 +39,7 @@
 #endif
 
 #include "testers.hpp"
+#include "host_reference.hpp"
 
 constexpr int DEF_BLOCK = 256;
 constexpr int DEF_AX = 5;
@@ -115,30 +116,11 @@ public:
 template <typename T> struct MatrixMultHost : public MatrixMult<T> {
   void mmult_normal(const T *A, const T *B, T *C, size_t AX, size_t AY,
                     size_t BY) {
-    int i, j, k;
-    for (i = 0; i < AX; i++) {
-      for (j = 0; j < BY; j++) {
-        T acc = 0;
-        for (k = 0; k < AY; k++)
-          acc += A[i * AY + k] * B[k * BY + j];
-        C[i * BY + j] = acc;
-      }
-    }
+    host_reference::matrix_multiply(A, B, C, AX, AY, BY);
   }
   void mmult_transpose(const T *A, const T *B, T *C, size_t AX, size_t AY,
                        size_t BY) {
-    std::vector<T> tmp(BY * AY);
-    for (int i = 0; i < AY; i++)
-      for (int j = 0; j < BY; j++)
-        tmp[j * AY + i] = B[i * BY + j];
-
-    for (int i = 0; i < AX; i++)
-      for (int j = 0; j < BY; j++) {
-        T acc = 0;
-        for (int k = 0; k < AY; k++)
-          acc += A[i * AY + k] * tmp[j * AY + k];
-        C[i * BY + j] = acc;
-      }
+    host_reference::matrix_multiply_transposed(A, B, C, AX, AY, BY);
   }
 
 public:

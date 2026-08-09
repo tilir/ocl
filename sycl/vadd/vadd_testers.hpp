@@ -30,6 +30,7 @@
 #endif
 
 #include "testers.hpp"
+#include "host_reference.hpp"
 
 namespace sycltesters {
 
@@ -94,8 +95,7 @@ public:
   VectorAddHost(sycl::queue &DeviceQueue) : VectorAdd<T>(DeviceQueue) {}
   EvtRet_t operator()(T const *AVec, T const *BVec, T *CVec,
                       size_t Sz) override {
-    for (size_t I = 0; I < Sz; ++I)
-      CVec[I] = AVec[I] + BVec[I];
+    host_reference::vector_add(AVec, BVec, CVec, Sz);
     return {}; // nothing to construct as event
   }
 };

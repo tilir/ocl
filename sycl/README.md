@@ -1,87 +1,130 @@
-## SYCL experiments
+# SYCL experiments
 
-### Directory structure
+Examples and benchmarks for studying SYCL programming models with the Intel
+oneAPI DPC++/C++ compiler. The core build covers vector addition, bitonic sort,
+matrix multiplication, histograms, and reductions.
 
-* cmake for cmake modules
-* framework for common utilities
-* named folders for different kernels
-  * bitonic for bitonic sorts
-  * histogram for different histograms
-  * filtering for convolution 2d
-  * reduction for different reductions
-  * sgemm for matrix multiplications
-  * vadd for vector add and friends
-* scripts for ruby and gnuplot scripts
-* txt for textual notes
+## Directory structure
 
-### Config & build
+- `cmake`: shared CMake functions for defining SYCL executables.
+- `framework`: queue setup, timing, configuration parsing, common test
+  utilities, and queue-free host reference algorithms.
+- `vadd`: buffer and USM vector-add variants, including an ESIMD target.
+- `bitonic`: buffer, USM, and local-memory bitonic-sort variants.
+- `sgemm`: matrix-multiplication variants, including optional oneMKL targets.
+- `histogram`: buffer, USM, local-memory, atomic, and subgroup histograms.
+- `reduction`: explicit and SYCL reduction variants.
+- `tests`: standalone GoogleTests for the queue-free host algorithms.
+- `.github/workflows`: compile-only oneAPI CI and host unit-test CI.
+- `scripts`: benchmark collection and plotting helpers.
+- `txt`: notes and supporting material.
 
-On linux (or windows with unix makefiles)
+The `filtering`, `rotate`, and `boolmachines` directories belong to the
+experimental CImg-dependent path and are not part of the basic build.
 
-    cmake -DCMAKE_CXX_COMPILER=${DPC_COMPILER}/clang++ ..
+## Config & build
 
-On windows it is like
+Initialize the oneAPI environment before configuring. CMake selects `icpx` by
+default and rejects non-oneAPI compilers for the SYCL targets.
 
-with Visual Studio: 
+```sh
+source /opt/intel/oneapi/setvars.sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+```
 
-    cmake -T "Intel(R) oneAPI DPC++ Compiler" ..
+Run the registered tests on a machine with a suitable SYCL device:
 
-with Ninja:
+```sh
+ctest --test-dir build --output-on-failure
+```
 
-    source /opt/intel/oneapi/setvars.sh
-    cmake -S . -B build -DCMAKE_CXX_COMPILER=icpx
-    cmake --build build
+The basic build does not require optional third-party libraries. The following
+tested options default to `OFF`:
 
-To build the oneMKL examples, initialize oneAPI and enable MKL:
+- `VERIFY`: compare device results with reference results. Reference host code
+  is executed when verification requires it.
+- `MEASURE_NORMAL`: execute and time the reference host implementations.
+- `USE_MKL`: build the oneMKL matrix-multiplication targets. This requires an
+  installed oneMKL package and a sourced oneAPI environment.
+- `INORD`: create in-order SYCL queues for all targets.
+- `BUILD_HOST_TESTS`: build the queue-free GoogleTest unit tests. This requires
+  a discoverable GoogleTest CMake package.
 
-    source /opt/intel/oneapi/setvars.sh
-    cmake -S . -B build-mkl -DUSE_MKL=ON
-    cmake --build build-mkl
+The following optional paths are retained but are experimental and currently
+unverified. They are not exercised by CI and are intentionally undocumented
+beyond their option names:
 
-Note that on Windows you may need cmake > 3.20
+- `USE_CIMG`: CImg-dependent examples.
+- `USE_BOOST`: the `boost::program_options` argument parser.
+- `DUMP_SPIRV`: additional device-only SPIR-V output targets.
 
-### Framework reference
+Options can be combined. For example, a verified build that also measures the
+host reference implementations is configured with:
 
-Framework makes it easy to write files solely with kernel code, abstracting away all boring stuff like option parsing, test sequences, platform initialization, etc.
+```sh
+cmake -S . -B build-verify \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DVERIFY=ON \
+  -DMEASURE_NORMAL=ON
+cmake --build build-verify --parallel
+```
 
-Start with <xxx>_testers file, including testers.hpp
+To build the oneMKL examples:
 
-You need to define common interface like:
+```sh
+cmake -S . -B build-mkl -DCMAKE_BUILD_TYPE=Release -DUSE_MKL=ON
+cmake --build build-mkl --parallel
+```
 
-    template <typename T> class BitonicSort 
+The host-only unit tests can also be configured independently, without oneAPI:
 
-In this class what is required is operator() signature
-For bitonic sort it is:
+```sh
+cmake -S tests -B build-host-tests -DCMAKE_BUILD_TYPE=Release
+cmake --build build-host-tests --parallel
+ctest --test-dir build-host-tests --output-on-failure
+```
 
-    virtual EvtRet_t operator()(T *Vec, size_t Sz) = 0;
+## Framework reference
 
-For sgemm it is:
+Each example family has a `<family>_testers.hpp` header containing its common
+configuration, abstract operation, host reference wrapper, benchmark harness,
+and command-line test sequence. `framework/testers.hpp` provides shared queue
+creation and reporting utilities.
 
-    virtual EvtRet_t operator()(const T *A, const T *B, T *C, size_t AX,
-                                size_t AY, size_t BY) = 0;
+A device implementation derives from the family interface and implements its
+call operator. For example, the bitonic-sort interface is:
 
-Now you need to have somewhere two classes for CPU and for GPU
+```cpp
+template <typename T> class BitonicSort {
+public:
+  using type = T;
+  virtual EvtRet_t operator()(T *data, std::size_t size) = 0;
+  // Queue accessors and virtual destructor omitted here.
+};
+```
 
-CPU (or host) example:
+An implementation accepts the queue and parsed family configuration, then
+returns the events used for profiling:
 
-    template <typename T> 
-    struct BitonicSortHost : public BitonicSort<T>
+```cpp
+template <typename T>
+class BitonicSortBuf : public sycltesters::BitonicSort<T> {
+public:
+  BitonicSortBuf(sycl::queue &queue, sycltesters::bitonicsort::Config config);
+  sycltesters::EvtRet_t operator()(T *data, std::size_t size) override;
+};
+```
 
-GPU example:
+The executable delegates setup, input generation, timing, optional host
+measurement, and verification to the family test sequence:
 
-    template <typename T>
-    class BitonicSortBuf : public sycltesters::BitonicSort<T>
+```cpp
+int main(int argc, char **argv) {
+  sycltesters::test_sequence<BitonicSortBuf<int>>(argc, argv);
+}
+```
 
-Now all you need is:
-  * define test sequence
-  * write code for this or that kernel variant for GPU
-
-See a ton of different vector add examples.
-
-To use test sequence 
-
-    sycltesters::test_sequence<BitonicSortBuf<int>>(argc, argv);
-
-Inside your main function.
-
-Now you are ready to go, and it is much simpler to read and present than full-featured programs. Every file like bitonicsort.cc, matmult.cc, vectoradd.cc now contains only essential SYCL kernel, nothing duplicating.
+The same pattern is used by vector addition, SGEMM, histograms, and reductions.
+Queue-free reference implementations shared by the benchmark wrappers and
+GoogleTests are in `framework/host_reference.hpp`.

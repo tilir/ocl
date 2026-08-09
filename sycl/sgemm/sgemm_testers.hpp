@@ -4,7 +4,7 @@
 // Avoiding tons of boilerplate otherwise
 //
 // Macros to control things:
-//  * inherited from testers.hpp: RUNHOST, INORD...
+//  * inherited from testers.hpp: INORD...
 //  -DMEASURE_NORMAL : measure with normal host code
 //  -DMULT_INEFF : in host code, not transpose matrix first for cache effects
 //

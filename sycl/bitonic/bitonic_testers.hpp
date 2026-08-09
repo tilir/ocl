@@ -4,7 +4,7 @@
 // Avoiding tons of boilerplate otherwise
 //
 // Macros to control things:
-//  * inherited from testers.hpp: RUNHOST, INORD...
+//  * inherited from testers.hpp: INORD...
 //  -DCHECK_BITONIC_CPU : check against bitonic sort CPU code
 //
 //------------------------------------------------------------------------------

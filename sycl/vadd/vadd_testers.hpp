@@ -4,7 +4,7 @@
 // Avoiding tons of boilerplate otherwise
 //
 // Macros to control things:
-//  * inherited from testers.hpp: RUNHOST, MEASURE_NORMAL, INORD...
+//  * inherited from testers.hpp: MEASURE_NORMAL, INORD...
 //
 //------------------------------------------------------------------------------
 //

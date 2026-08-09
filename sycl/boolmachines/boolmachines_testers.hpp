@@ -4,7 +4,7 @@
 // Avoiding tons of boilerplate otherwise
 //
 // Macros to control things:
-//  * inherited from testers.hpp: RUNHOST, INORD...
+//  * inherited from testers.hpp: INORD...
 //
 // Options to control things:
 // -imw=<width>

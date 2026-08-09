@@ -54,12 +54,8 @@ tested options default to `OFF`:
   checked-in vcpkg manifest and requires a bootstrapped vcpkg checkout.
 - `USE_BOOST`: use Boost.Program_options for command-line parsing. This uses
   the checked-in vcpkg manifest and requires a bootstrapped vcpkg checkout.
-
-The following optional paths are retained but are experimental and currently
-unverified. They are not exercised by CI and are intentionally undocumented
-beyond their option names:
-
-- `DUMP_SPIRV`: additional device-only SPIR-V output targets.
+- `DUMP_SPIRV`: compile an additional device-only SPIR-V module for every SYCL
+  target and write the modules under the build directory's `dumps` folder.
 
 Options can be combined. For example, a verified build that also measures the
 host reference implementations is configured with:
@@ -70,6 +66,22 @@ cmake -S . -B build-verify \
   -DVERIFY=ON \
   -DMEASURE_NORMAL=ON
 cmake --build build-verify --parallel
+```
+
+To build executables and device-only SPIR-V modules together:
+
+```sh
+cmake -S . -B build-spirv \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DDUMP_SPIRV=ON
+cmake --build build-spirv --parallel
+```
+
+The modules are written as `build-spirv/dumps/<target>.spv`. A single module
+can be requested with its `<target>_SPV` build target, for example:
+
+```sh
+cmake --build build-spirv --target vectoradd_SPV
 ```
 
 To build the oneMKL examples:

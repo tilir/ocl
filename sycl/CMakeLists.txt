@@ -47,6 +47,7 @@ cmake_minimum_required(VERSION 3.15)
 
 option(USE_CIMG "Build CImg-dependent examples" OFF)
 option(USE_BOOST "Use Boost.Program_options for command-line parsing" OFF)
+option(DUMP_SPIRV "Build device-only SPIR-V modules" OFF)
 
 # Optional third-party libraries are supplied by manifest features. Select the
 # vcpkg toolchain before project() initializes the compiler, but only when an

@@ -11,18 +11,8 @@ concurrency:
 
 jobs:
   icpx-build:
-    name: icpx build (${{ matrix.name }})
+    name: icpx build
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: basic
-            options: -DVERIFY=OFF -DMEASURE_NORMAL=OFF
-          - name: verify
-            options: -DVERIFY=ON -DMEASURE_NORMAL=OFF
-          - name: measure-and-verify
-            options: -DVERIFY=ON -DMEASURE_NORMAL=ON
 
     steps:
       - uses: actions/checkout@v4
@@ -50,9 +40,73 @@ jobs:
             -DCMAKE_CXX_FLAGS=-Werror=deprecated-declarations \
             -DUSE_CIMG=OFF \
             -DUSE_BOOST=OFF \
-            -DUSE_MKL=OFF \
-            ${{ matrix.options }}
+            -DUSE_MKL=OFF
           cmake --build build-ci --parallel 2
+
+  opencl-cpu-tests:
+    name: OpenCL CPU build and tests
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add Intel oneAPI repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gpg-agent wget
+          wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+            | gpg --dearmor \
+            | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
+            | sudo tee /etc/apt/sources.list.d/oneAPI.list
+
+      - name: Install compiler and OpenCL CPU runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            intel-oneapi-compiler-dpcpp-cpp \
+            intel-oneapi-runtime-opencl
+
+      - name: Detect OpenCL CPU device
+        id: opencl-cpu
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          lscpu
+          sycl-ls | tee /tmp/sycl-ls.txt
+          if grep -q '^\[opencl:cpu' /tmp/sycl-ls.txt; then
+            echo "supported=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "supported=false" >> "$GITHUB_OUTPUT"
+            echo "OpenCL CPU device is unavailable on this hosted runner" \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Configure OpenCL CPU build
+        if: steps.opencl-cpu.outputs.supported == 'true'
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          cmake -S sycl -B build-opencl-cpu \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS=-Werror=deprecated-declarations \
+            -DOPENCL_CPU=ON \
+            -DUSE_CIMG=OFF \
+            -DUSE_BOOST=OFF \
+            -DUSE_MKL=OFF
+
+      - name: Build OpenCL CPU targets
+        if: steps.opencl-cpu.outputs.supported == 'true'
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          cmake --build build-opencl-cpu --parallel 2
+
+      - name: Test OpenCL CPU targets
+        if: steps.opencl-cpu.outputs.supported == 'true'
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          ctest --test-dir build-opencl-cpu \
+            --label-exclude opencl_cpu_unsupported \
+            --output-on-failure \
+            --parallel 2
 
   host-unit-tests:
     name: Host unit tests

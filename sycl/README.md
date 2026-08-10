@@ -52,6 +52,10 @@ tested options default to `OFF`:
   the checked-in vcpkg manifest and requires a bootstrapped vcpkg checkout.
 - `DUMP_SPIRV`: compile an additional device-only SPIR-V module for every SYCL
   target and write the modules under the build directory's `dumps` folder.
+- `NATIVE_CPU`: compile SYCL device code for the Native CPU backend instead of
+  the default generic SPIR-V target.
+- `OPENCL_CPU`: compile SYCL device code ahead of time for an OpenCL CPU
+  runtime using the `spir64_x86_64` target.
 
 Verification, host-reference measurement, and queue ordering are runtime
 settings, so they do not require separate build directories. Every example
@@ -85,6 +89,50 @@ cmake --build build-spirv --target vectoradd_SPV
 
 Non-quiet runs report `Queue ordering: in-order` or `out-of-order` after the
 queue is constructed.
+
+To build for the Native CPU backend:
+
+```sh
+cmake -S . -B build-native-cpu \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DNATIVE_CPU=ON
+cmake --build build-native-cpu --parallel
+
+./build-native-cpu/vadd/vectoradd -verify
+```
+
+Native CPU builds select `sycl::backend::ext_oneapi_native_cpu` directly in the
+framework, so `ONEAPI_DEVICE_SELECTOR` is not normally needed. The environment
+variable can still restrict the devices visible to the application; filtering
+out `native_cpu:cpu` will make queue creation fail.
+
+The Native CPU backend is distinct from the OpenCL CPU backend. This
+experimental backend is not included in every Intel oneAPI compiler package.
+If it is absent, use an upstream DPC++ toolchain built with `--native_cpu`:
+
+```sh
+cmake -S . -B build-native-cpu \
+  -DNATIVE_CPU=ON \
+  -DCMAKE_CXX_COMPILER=/path/to/dpcpp/bin/clang++
+```
+
+CMake verifies the compiler, Native CPU libclc files, and runtime linkage while
+configuring and reports a focused error if the selected toolchain is incomplete.
+
+To build ahead of time for the OpenCL CPU backend:
+
+```sh
+cmake -S . -B build-opencl-cpu \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DOPENCL_CPU=ON
+cmake --build build-opencl-cpu --parallel
+
+./build-opencl-cpu/vadd/vectoradd -verify
+```
+
+The framework selects an OpenCL CPU device directly, so no
+`ONEAPI_DEVICE_SELECTOR` setting is normally required. `OPENCL_CPU` and
+`NATIVE_CPU` are mutually exclusive and should use separate build directories.
 
 To build the oneMKL examples:
 

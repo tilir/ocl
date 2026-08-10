@@ -72,15 +72,31 @@ inline sycl::queue set_queue(const RuntimeConfig &Config) {
       std::rethrow_exception(e);
   };
 
-  // use env "SYCL_DEVICE_FILTER=cpu" to run on host
-  sycl::queue Q = Config.InOrder
-                      ? sycl::queue{sycl::default_selector_v,
-                                    Exception_handler,
-                                    {sycl::property::queue::in_order(),
-                                     sycl::property::queue::enable_profiling()}}
-                      : sycl::queue{sycl::default_selector_v,
-                                    Exception_handler,
-                                    {sycl::property::queue::enable_profiling()}};
+  auto MakeQueue = [&](auto Selector) {
+    if (Config.InOrder)
+      return sycl::queue{Selector, Exception_handler,
+                         {sycl::property::queue::in_order(),
+                          sycl::property::queue::enable_profiling()}};
+    return sycl::queue{Selector, Exception_handler,
+                       {sycl::property::queue::enable_profiling()}};
+  };
+
+#ifdef SYCLTESTERS_NATIVE_CPU
+  auto NativeCPUSelector = [](const sycl::device &Device) {
+    return Device.get_backend() == sycl::backend::ext_oneapi_native_cpu ? 1
+                                                                        : -1;
+  };
+  sycl::queue Q = MakeQueue(NativeCPUSelector);
+#elif defined(SYCLTESTERS_OPENCL_CPU)
+  auto OpenCLCPUSelector = [](const sycl::device &Device) {
+    return Device.get_backend() == sycl::backend::opencl && Device.is_cpu()
+               ? 1
+               : -1;
+  };
+  sycl::queue Q = MakeQueue(OpenCLCPUSelector);
+#else
+  sycl::queue Q = MakeQueue(sycl::default_selector_v);
+#endif
   const bool IsInOrder =
       Q.has_property<sycl::property::queue::in_order>();
   qout << "Queue ordering: " << (IsInOrder ? "in-order" : "out-of-order")

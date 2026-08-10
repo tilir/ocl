@@ -51,16 +51,19 @@ public:
     std::copy(Aptr, Aptr + AX * AY, A);
     std::copy(Bptr, Bptr + AY * BY, B);
 
-    sycl::kernel_id KId = sycl::get_kernel_id<mmult_shared_transposed<T>>();
-    sycl::kernel_bundle KbSrc =
-        sycl::get_kernel_bundle<sycl::bundle_state::input>(
-            DeviceQueue.get_context(), {KId});
-    KbSrc.template set_specialization_constant<AYC>(AY);
-    KbSrc.template set_specialization_constant<BYC>(BY);
-    sycl::kernel_bundle Kb = sycl::build(KbSrc);
+    auto Kb = try_build_specialized_bundle<mmult_shared_transposed<T>>(
+        DeviceQueue, [=](auto &Bundle) {
+          Bundle.template set_specialization_constant<AYC>(AY);
+          Bundle.template set_specialization_constant<BYC>(BY);
+        });
 
     auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
-      Cgh.use_kernel_bundle(Kb);
+      if (Kb) {
+        Cgh.use_kernel_bundle(*Kb);
+      } else {
+        Cgh.template set_specialization_constant<AYC>(AY);
+        Cgh.template set_specialization_constant<BYC>(BY);
+      }
 
       auto Kernmul = [=](sycl::id<2> WorkItem, sycl::kernel_handler Kh) {
         const int Row = WorkItem.get(0);

@@ -59,9 +59,3 @@ foreach(KERNEL ${TESTING})
   add_test(NAME ${KERNEL}_run
            COMMAND ${CMAKE_CURRENT_BINARY_DIR}/${KERNEL} -quiet -verify)
 endforeach()
-
-set_tests_properties(
-  matmult_specialization_run
-  matmult_specialization_svm_run
-  matmult_local_shared_spec_run
-  PROPERTIES LABELS opencl_cpu_unsupported)

@@ -55,18 +55,23 @@ public:
     sycl::range<1> LocalMemorySize{LMEM};
     sycl::nd_range<1> DataSz{GSZ, LSZ};
 
-    sycl::kernel_id KId = sycl::get_kernel_id<hist_local_shared_spec<T>>();
-    sycl::kernel_bundle KbSrc =
-        sycl::get_kernel_bundle<sycl::bundle_state::input>(
-            DeviceQueue.get_context(), {KId});
-    KbSrc.template set_specialization_constant<LSZC>(LSZ);
-    KbSrc.template set_specialization_constant<GSZC>(GSZ);
-    KbSrc.template set_specialization_constant<NumBinsC>(NumBins);
-    KbSrc.template set_specialization_constant<NumDataC>(NumData);
-    sycl::kernel_bundle Kb = sycl::build(KbSrc);
+    auto Kb = try_build_specialized_bundle<hist_local_shared_spec<T>>(
+        DeviceQueue, [=](auto &Bundle) {
+          Bundle.template set_specialization_constant<LSZC>(LSZ);
+          Bundle.template set_specialization_constant<GSZC>(GSZ);
+          Bundle.template set_specialization_constant<NumBinsC>(NumBins);
+          Bundle.template set_specialization_constant<NumDataC>(NumData);
+        });
 
     auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
-      Cgh.use_kernel_bundle(Kb);
+      if (Kb) {
+        Cgh.use_kernel_bundle(*Kb);
+      } else {
+        Cgh.template set_specialization_constant<LSZC>(LSZ);
+        Cgh.template set_specialization_constant<GSZC>(GSZ);
+        Cgh.template set_specialization_constant<NumBinsC>(NumBins);
+        Cgh.template set_specialization_constant<NumDataC>(NumData);
+      }
       auto Data = BufferData.template get_access<sycl_read>(Cgh);
       auto Bins = BufferBins.template get_access<sycl_read_write>(Cgh);
 

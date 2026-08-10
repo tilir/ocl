@@ -90,19 +90,25 @@ public:
     using ImWriteTy = sycl::accessor<sycl::float4, 2, sycl_write, sycl_image>;
     using LTy = sycl::local_accessor<sycl::float4, 2>;
 
-    sycl::kernel_id KId = sycl::get_kernel_id<filter_2d_local_spec>();
-    sycl::kernel_bundle KbSrc =
-        sycl::get_kernel_bundle<sycl::bundle_state::input>(
-            DeviceQueue.get_context(), {KId});
-    KbSrc.template set_specialization_constant<HalfWidthC>(HalfWidth);
-    KbSrc.template set_specialization_constant<LMEMC>(LMEM);
-    KbSrc.template set_specialization_constant<LSZC>(LSZ);
-    KbSrc.template set_specialization_constant<ImWC>(ImW);
-    KbSrc.template set_specialization_constant<ImHC>(ImH);
-    sycl::kernel_bundle Kb = sycl::build(KbSrc);
+    auto Kb = try_build_specialized_bundle<filter_2d_local_spec>(
+        DeviceQueue, [=](auto &Bundle) {
+          Bundle.template set_specialization_constant<HalfWidthC>(HalfWidth);
+          Bundle.template set_specialization_constant<LMEMC>(LMEM);
+          Bundle.template set_specialization_constant<LSZC>(LSZ);
+          Bundle.template set_specialization_constant<ImWC>(ImW);
+          Bundle.template set_specialization_constant<ImHC>(ImH);
+        });
 
     auto Evt = DeviceQueue.submit([&](sycl::handler &Cgh) {
-      Cgh.use_kernel_bundle(Kb);
+      if (Kb) {
+        Cgh.use_kernel_bundle(*Kb);
+      } else {
+        Cgh.template set_specialization_constant<HalfWidthC>(HalfWidth);
+        Cgh.template set_specialization_constant<LMEMC>(LMEM);
+        Cgh.template set_specialization_constant<LSZC>(LSZ);
+        Cgh.template set_specialization_constant<ImWC>(ImW);
+        Cgh.template set_specialization_constant<ImHC>(ImH);
+      }
       LTy Cache{LocalMemorySize, Cgh};
       ImAccTy InPtr(Src, Cgh);    // image to read from
       ImWriteTy OutPtr(Dst, Cgh); // image to write to

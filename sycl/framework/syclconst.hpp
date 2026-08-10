@@ -11,6 +11,9 @@
 
 #pragma once
 
+#include <optional>
+#include <utility>
+
 #include <sycl/sycl.hpp>
 
 // access modes
@@ -32,6 +35,34 @@ constexpr auto sycl_global_fence = sycl::access::fence_space::global_space;
 using IBundleTy = sycl::kernel_bundle<sycl::bundle_state::input>;
 using OBundleTy = sycl::kernel_bundle<sycl::bundle_state::object>;
 using EBundleTy = sycl::kernel_bundle<sycl::bundle_state::executable>;
+
+// AOT implementations are not required to expose a kernel in input state.
+// Prefer an explicitly built bundle when it is available, otherwise let the
+// command-group handler apply specialization constants to its executable image.
+template <typename KernelName, typename ConfigureBundleT>
+std::optional<EBundleTy>
+try_build_specialized_bundle(sycl::queue &Queue,
+                             ConfigureBundleT &&ConfigureBundle) {
+  const auto &Context = Queue.get_context();
+  const auto Device = Queue.get_device();
+  const auto KernelId = sycl::get_kernel_id<KernelName>();
+
+  if (!Device.has(sycl::aspect::online_compiler) ||
+      !sycl::has_kernel_bundle<sycl::bundle_state::input>(
+          Context, {Device}, {KernelId}))
+    return std::nullopt;
+
+  auto Input = sycl::get_kernel_bundle<sycl::bundle_state::input>(
+      Context, {Device}, {KernelId});
+  if (!Input.has_kernel(KernelId))
+    return std::nullopt;
+
+  std::forward<ConfigureBundleT>(ConfigureBundle)(Input);
+  auto Executable = sycl::build(Input);
+  if (!Executable.has_kernel(KernelId))
+    return std::nullopt;
+  return Executable;
+}
 
 // buffer property aliases
 constexpr auto host_ptr = sycl::property::buffer::use_host_ptr{};

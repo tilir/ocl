@@ -31,6 +31,3 @@ foreach(KERNEL ${TESTING})
   add_test(NAME ${KERNEL}_run
            COMMAND ${CMAKE_CURRENT_BINARY_DIR}/${KERNEL} -quiet -verify)
 endforeach()
-
-set_tests_properties(hist_local_acc_spec_run
-                     PROPERTIES LABELS opencl_cpu_unsupported)

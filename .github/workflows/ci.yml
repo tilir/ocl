@@ -37,10 +37,16 @@ jobs:
           source /opt/intel/oneapi/setvars.sh
           icx --version
           icpx --version
+          # Keep Ubuntu's C and C++ OpenCL headers together ahead of oneAPI's.
+          opencl_headers="$RUNNER_TEMP/opencl-headers"
+          mkdir -p "$opencl_headers"
+          cp -a /usr/include/CL "$opencl_headers/"
           cmake -S . -B build-opencl \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=icx \
-            -DCMAKE_CXX_COMPILER=icpx
+            -DCMAKE_CXX_COMPILER=icpx \
+            -DOpenCL_INCLUDE_DIR="$opencl_headers" \
+            -DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON
           cmake --build build-opencl --parallel 2
 
       - name: Build SYCL examples

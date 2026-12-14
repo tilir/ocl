@@ -87,12 +87,12 @@ public:
           const int TiledCol = LSZK * Tile + Col;
           Asub[Row][Col] = A[GlobalRow * AYK + TiledCol];
           Bsub[Row][Col] = B[TiledRow * BYK + GlobalCol];
-          It.barrier(sycl_local_fence);
+          sycl::group_barrier(It.get_group());
 
 #pragma unroll
           for (int K = 0; K < LSZK; K++)
             Sum += Asub[Row][K] * Bsub[K][Col];
-          It.barrier(sycl_local_fence);
+          sycl::group_barrier(It.get_group());
         }
         C[GlobalRow * BYK + GlobalCol] = Sum;
       };

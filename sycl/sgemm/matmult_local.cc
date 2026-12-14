@@ -74,13 +74,13 @@ public:
           Bsub[Row][Col] = B[TiledRow][GlobalCol];
 #ifndef NOBARRIER
           // waiting for all threads to fill Asub[Row][Col]
-          It.barrier(sycl_local_fence);
+          sycl::group_barrier(It.get_group());
 #endif
           for (int K = 0; K < LSZ; K++)
             Sum += Asub[Row][K] * Bsub[K][Col];
 #ifndef NOBARRIER
           // waiting for all threads to use Asub[Row][Col]
-          It.barrier(sycl_local_fence);
+          sycl::group_barrier(It.get_group());
 #endif
         }
         C[GlobalRow][GlobalCol] = Sum;

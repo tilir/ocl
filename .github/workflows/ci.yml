@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   icpx-build:
-    name: icpx build
+    name: oneAPI OpenCL and SYCL builds
     runs-on: ubuntu-24.04
 
     steps:
@@ -27,12 +27,23 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
             | sudo tee /etc/apt/sources.list.d/oneAPI.list
 
-      - name: Install Intel oneAPI compiler
+      - name: Install Intel oneAPI compiler and OpenCL development files
         run: |
           sudo apt-get update
-          sudo apt-get install -y intel-oneapi-compiler-dpcpp-cpp
+          sudo apt-get install -y intel-oneapi-compiler-dpcpp-cpp ocl-icd-opencl-dev
 
-      - name: Configure and build
+      - name: Build OpenCL examples
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          icx --version
+          icpx --version
+          cmake -S . -B build-opencl \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=icx \
+            -DCMAKE_CXX_COMPILER=icpx
+          cmake --build build-opencl --parallel 2
+
+      - name: Build SYCL examples
         run: |
           source /opt/intel/oneapi/setvars.sh
           cmake -S sycl -B build-ci \

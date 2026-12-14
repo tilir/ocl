@@ -41,7 +41,7 @@ auto EnqueueLocalIterationLastStages(sycl::queue &DeviceQueue, T *A, int GSZ,
       const int G = WorkItem.get_global_id(0);
       const int L = WorkItem.get_local_id(0);
       Cache[L] = A[G];
-      WorkItem.barrier();
+      sycl::group_barrier(WorkItem.get_group());
 
       const int I = L;
       int Stage = StageStart;
@@ -63,7 +63,7 @@ auto EnqueueLocalIterationLastStages(sycl::queue &DeviceQueue, T *A, int GSZ,
             Cache[J] = Temp;
           }
         }
-        WorkItem.barrier();
+        sycl::group_barrier(WorkItem.get_group());
       }
       A[G] = Cache[L];
     };
@@ -87,7 +87,7 @@ auto EnqueueLocalIterationFirstSteps(sycl::queue &DeviceQueue, T *A, int GSZ,
       const int G = WorkItem.get_global_id(0);
       const int L = WorkItem.get_local_id(0);
       Cache[L] = A[G];
-      WorkItem.barrier(sycl_local_fence);
+      sycl::group_barrier(WorkItem.get_group());
 
       const int I = L;
       for (int Step = StepStart; Step < StepEnd; Step++) {
@@ -109,7 +109,7 @@ auto EnqueueLocalIterationFirstSteps(sycl::queue &DeviceQueue, T *A, int GSZ,
               Cache[J] = Temp;
             }
           }
-          WorkItem.barrier(sycl_local_fence);
+          sycl::group_barrier(WorkItem.get_group());
         }
       }
       A[G] = Cache[L];

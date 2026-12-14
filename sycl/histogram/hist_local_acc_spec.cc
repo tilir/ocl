@@ -90,12 +90,12 @@ public:
 #pragma unroll
         for (int I = L; I < NumBinsK; I += LSZK)
           LocalHist[I] = 0;
-        WorkItem.barrier(sycl_local_fence);
+        sycl::group_barrier(WorkItem.get_group());
 
         // building local histograms
         for (int I = N; I < NumDataK; I += GSZK)
           local_atomic_ref<T>(LocalHist[Data[I]]).fetch_add(1);
-        WorkItem.barrier(sycl_local_fence);
+        sycl::group_barrier(WorkItem.get_group());
 
 // combining all local histograms
 #pragma unroll

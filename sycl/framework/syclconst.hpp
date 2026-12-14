@@ -20,16 +20,11 @@
 constexpr auto sycl_read = sycl::access::mode::read;
 constexpr auto sycl_write = sycl::access::mode::write;
 constexpr auto sycl_read_write = sycl::access::mode::read_write;
-constexpr auto sycl_atomic = sycl::access::mode::atomic;
 
 // targets for accessors
 constexpr auto sycl_global = sycl::access::target::device;
 constexpr auto sycl_constant = sycl::access::target::device;
 constexpr auto sycl_image = sycl::access::target::image;
-
-// fences
-constexpr auto sycl_local_fence = sycl::access::fence_space::local_space;
-constexpr auto sycl_global_fence = sycl::access::fence_space::global_space;
 
 // kernel bundle type aliases
 using IBundleTy = sycl::kernel_bundle<sycl::bundle_state::input>;

@@ -22,8 +22,11 @@
 //
 //------------------------------------------------------------------------------
 
-#include <sycl/sycl.hpp>
+#include "framework/syclconst.hpp"
 
+#include <sycl/ext/oneapi/experimental/builtins.hpp>
+
+#include <algorithm>
 #include <iostream>
 #include <vector>
 
@@ -31,17 +34,12 @@
 #define SIZE 1024 * 10
 #endif
 
-constexpr auto sycl_atomic = sycl::access::mode::atomic;
-constexpr auto sycl_read = sycl::access::mode::read;
-constexpr auto sycl_read_write = sycl::access::mode::read_write;
-
 class simple_dpc_1d;
 class wg_dpc_1d;
 class hier_dpc_1d;
 
 int main() {
-  sycl::gpu_selector gpsel;
-  sycl::queue deviceQueue{gpsel};
+  sycl::queue deviceQueue{sycl::gpu_selector_v};
 
   std::cout << "Welcome to SYCL programming models" << std::endl;
   std::cout << "Selected device:" << std::endl;
@@ -55,13 +53,14 @@ int main() {
             << device.get_info<sycl::info::device::driver_version>()
             << std::endl;
   std::cout << "  "
-            << device.get_info<sycl::info::device::opencl_c_version>()
+            << device.get_info<sycl::info::device::version>()
             << std::endl;
   std::cout << "Compute configuration for " << SIZE
             << " elements:" << std::endl;
 
-  size_t work_group_size =
+  const size_t max_work_group_size =
       device.get_info<sycl::info::device::max_work_group_size>();
+  const size_t work_group_size = std::min(max_work_group_size, size_t{256});
   size_t num_work_groups = (SIZE + work_group_size - 1) / work_group_size;
   std::cout << "  work group size:  " << work_group_size << std::endl;
   std::cout << "  number of groups: " << num_work_groups << std::endl;
@@ -76,22 +75,21 @@ int main() {
     // offload #1
     deviceQueue.submit([&](sycl::handler &cgh) {
       // atomic access to counter_buf
-      auto counter_d = counter_buf.get_access<sycl_atomic>(cgh);
+      auto counter_d = counter_buf.get_access<sycl_read_write>(cgh);
 
       // data parallel kernel with single 1d range parameter
       cgh.parallel_for<class simple_dpc_1d>(
           sycl::range<1>{SIZE}, [=](sycl::id<1> work_item) {
             int wid = work_item[0];
 
-            // we can not use stdout, because accessing non-const global
-            // variable is not allowed within SYCL device code
+            // Use the oneAPI device printf extension inside the kernel.
             if ((wid % 500) == 0)
-              printf("id: %d\n", wid);
-            sycl::atomic_fetch_add(counter_d[0], 1);
+              sycl::ext::oneapi::experimental::printf("id: %d\n", wid);
+            global_atomic_ref<int>{counter_d[0]}.fetch_add(1);
           });
     });
 
-    auto counter_h = counter_buf.get_access<sycl_read>();
+    auto counter_h = counter_buf.get_host_access(sycl::read_only);
     std::cout << "counter: " << counter_h[0] << std::endl;
     std::cout << "expected counter: " << SIZE << std::endl;
   }
@@ -106,26 +104,27 @@ int main() {
     // offload #2
     deviceQueue.submit([&](sycl::handler &cgh) {
       // atomic access to counter_buf
-      auto counter_d = counter_buf.get_access<sycl_atomic>(cgh);
+      auto counter_d = counter_buf.get_access<sycl_read_write>(cgh);
 
       // workgroup data parallel kernel with 1d nd_range parameter and
       // global/local ranges
-      //
-      // btw try here work_group_size - 1 for silent error
       cgh.parallel_for<class wg_dpc_1d>(
-          sycl::nd_range<1>{sycl::range<1>(SIZE),
-                                sycl::range<1>(work_group_size - 1)},
+          sycl::nd_range<1>{sycl::range<1>(num_work_groups * work_group_size),
+                            sycl::range<1>(work_group_size)},
           [=](sycl::nd_item<1> work_item) {
             int gid = work_item.get_global_id(0);
+            if (gid >= SIZE)
+              return;
             int lid = work_item.get_local_id(0);
             int wid = work_item.get_group(0);
             if ((wid % 500) == 16)
-              printf("gid: %d, lid: %d, wid: %d\n", gid, lid, wid);
-            sycl::atomic_fetch_add(counter_d[0], 1);
+              sycl::ext::oneapi::experimental::printf(
+                  "gid: %d, lid: %d, wid: %d\n", gid, lid, wid);
+            global_atomic_ref<int>{counter_d[0]}.fetch_add(1);
           });
     });
 
-    auto counter_h = counter_buf.get_access<sycl_read>();
+    auto counter_h = counter_buf.get_host_access(sycl::read_only);
     std::cout << "counter: " << counter_h[0] << std::endl;
     std::cout << "expected counter: " << SIZE << std::endl;
   }
@@ -140,25 +139,28 @@ int main() {
     // offload #3
     deviceQueue.submit([&](sycl::handler &cgh) {
       // atomic access to counter_buf
-      auto counter_d = counter_buf.get_access<sycl_atomic>(cgh);
+      auto counter_d = counter_buf.get_access<sycl_read_write>(cgh);
 
       // hierarchical data parallel kernel with 1d nd_range parameter and
       // explicit group/item loops
       cgh.parallel_for_work_group<class hier_dpc_1d>(
           sycl::range<1>{num_work_groups},
           sycl::range<1>{work_group_size}, [=](sycl::group<1> group) {
-            int wid = group.get_id(0);
+            int wid = group.get_group_id(0);
             group.parallel_for_work_item([&](sycl::h_item<1> item) {
               int gid = item.get_global_id(0);
+              if (gid >= SIZE)
+                return;
               int lid = item.get_local_id(0);
               if ((wid % 500) == 16)
-                printf("gid: %d, lid: %d, wid: %d\n", gid, lid, wid);
-              sycl::atomic_fetch_add(counter_d[0], 1);
+                sycl::ext::oneapi::experimental::printf(
+                    "gid: %d, lid: %d, wid: %d\n", gid, lid, wid);
+              global_atomic_ref<int>{counter_d[0]}.fetch_add(1);
             });
           });
     });
 
-    auto counter_h = counter_buf.get_access<sycl_read>();
+    auto counter_h = counter_buf.get_host_access(sycl::read_only);
     std::cout << "counter: " << counter_h[0] << std::endl;
     std::cout << "expected counter: " << SIZE << std::endl;
   }

@@ -37,20 +37,31 @@ struct ocl_selector_t {
   ocl_selector_t(std::string prefix) {
     std::vector<cl::Platform> platforms;
     cl::Platform::get(&platforms);
+    bool matched = false;
     std::cout << "Platforms:" << std::endl;
     for (auto p : platforms) {
       std::string vendor = p.getInfo<CL_PLATFORM_VENDOR>();
       std::string version = p.getInfo<CL_PLATFORM_VERSION>();
       std::cout << "\t* " << vendor << "\t" << version << std::endl;
-      if (version.starts_with(prefix) || vendor.starts_with(prefix))
-        cl::Platform::setDefault(p);
+      bool matches = version.starts_with(prefix) || vendor.starts_with(prefix);
+      if (matched || (!devices.empty() && !matches))
+        continue;
+
+      cl::vector<cl::Device> candidates;
+      p.getDevices(CL_DEVICE_TYPE_GPU, &candidates);
+      if (candidates.empty())
+        continue;
+
+      platform = p;
+      devices.swap(candidates);
+      matched = matches;
     }
 
-    platform = cl::Platform::getDefault();
+    if (devices.empty())
+      throw cl::Error(CL_DEVICE_NOT_FOUND, "no OpenCL GPU device found");
     std::cout << "selected: " << platform.getInfo<CL_PLATFORM_VENDOR>()
               << std::endl;
 
-    platform.getDevices(CL_DEVICE_TYPE_GPU, &devices);
     std::cout << "Devices:" << std::endl;
     for (auto d : devices)
       std::cout << "\t* " << d.getInfo<CL_DEVICE_NAME>() << std::endl;

@@ -13,5 +13,6 @@ set(TESTING
 
 foreach(KERNEL ${TESTING})
   add_test(NAME ${KERNEL}_run
-           COMMAND ${CMAKE_CURRENT_BINARY_DIR}/${KERNEL} -randboxes=512 -randmachine -novis -quiet)
+           COMMAND ${CMAKE_CURRENT_BINARY_DIR}/${KERNEL}
+                   -img=randboxes -imw=512 -imh=512 -randmachine -nooutput -quiet)
 endforeach()

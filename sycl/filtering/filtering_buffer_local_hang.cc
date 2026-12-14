@@ -115,7 +115,7 @@ public:
               Cache[J][I] = 0;
           }
         }
-        WorkItem.barrier(sycl_local_fence);
+        sycl::group_barrier(WorkItem.get_group());
 
         // we are out of image bounds
         if (GX >= ImW || GY >= ImH)

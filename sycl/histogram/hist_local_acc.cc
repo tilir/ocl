@@ -62,12 +62,12 @@ public:
         // zero-out local memory
         for (int I = L; I < NumBins; I += LSZ)
           LocalHist[I] = 0;
-        WorkItem.barrier(sycl_local_fence);
+        sycl::group_barrier(WorkItem.get_group());
 
         // building local histograms
         for (int I = N; I < NumData; I += GSZ)
           local_atomic_ref<T>(LocalHist[Data[I]]).fetch_add(1);
-        WorkItem.barrier(sycl_local_fence);
+        sycl::group_barrier(WorkItem.get_group());
 
         // combining all local histograms
         for (int I = L; I < NumBins; I += LSZ) {

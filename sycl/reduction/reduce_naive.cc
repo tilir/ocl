@@ -63,7 +63,7 @@ public:
           ReductionSums[L] += Data[I];
 
         for (int Offset = LSZ / 2; Offset > 0; Offset /= 2) {
-          WorkItem.barrier(sycl_local_fence);
+          sycl::group_barrier(WorkItem.get_group());
           if (L < Offset)
             ReductionSums[L] += ReductionSums[L + Offset];
         }

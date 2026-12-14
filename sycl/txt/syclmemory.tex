@@ -1051,10 +1051,10 @@ for (int Tile = 0; Tile < N; Tile++) {
   const int TY = LSZ * Tile + LY;
   AL[TX][TY] = A[GX * AY + TX];
   BL[TX][TY] = B[TX * BY + GY];
-  It.barrier(sycl_local_fence);
+  sycl::group_barrier(It.get_group());
   for (int K = 0; K < LSZ; K++)
     Sum += AL[LX][K] * BL[K][LY];
-  It.barrier(sycl_local_fence);
+  sycl::group_barrier(It.get_group());
 }
 \end{lstlisting}
 

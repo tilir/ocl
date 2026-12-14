@@ -32,6 +32,32 @@ struct ocl_ctx_t {
 
 void process_buffers(struct ocl_ctx_t *ct);
 
+static cl_platform_id find_gpu_platform(void) {
+  cl_uint count;
+  CHECK_ERR(clGetPlatformIDs(0, NULL, &count));
+
+  cl_platform_id *platforms = malloc(count * sizeof(*platforms));
+  if (!platforms)
+    CHECK_ERR(CL_OUT_OF_HOST_MEMORY);
+  CHECK_ERR(clGetPlatformIDs(count, platforms, NULL));
+
+  cl_platform_id platform = NULL;
+  for (cl_uint i = 0; i < count; ++i) {
+    cl_uint devices;
+    cl_int ret = clGetDeviceIDs(platforms[i], CL_DEVICE_TYPE_GPU, 0, NULL,
+                               &devices);
+    if (ret == CL_DEVICE_NOT_FOUND)
+      continue;
+    CHECK_ERR(ret);
+    platform = platforms[i];
+    break;
+  }
+  free(platforms);
+  if (!platform)
+    CHECK_ERR(CL_DEVICE_NOT_FOUND);
+  return platform;
+}
+
 int main() {
   size_t ndevs;
   cl_int ret;
@@ -39,7 +65,9 @@ int main() {
   struct ocl_ctx_t ct;
 
   // minimalistic setup
-  ct.ctx = clCreateContextFromType(NULL, CL_DEVICE_TYPE_GPU, &cl_notify_fn,
+  const cl_context_properties properties[] = {
+      CL_CONTEXT_PLATFORM, (cl_context_properties)find_gpu_platform(), 0};
+  ct.ctx = clCreateContextFromType(properties, CL_DEVICE_TYPE_GPU, &cl_notify_fn,
                                    NULL, &ret);
   CHECK_ERR(ret);
 
@@ -133,6 +161,9 @@ void cl_process_error(cl_int ret, const char *file, int line) {
     break;
   case CL_INVALID_DEVICE:
     cause = "invalid device";
+    break;
+  case CL_DEVICE_NOT_FOUND:
+    cause = "no OpenCL GPU device found";
     break;
   case CL_OUT_OF_HOST_MEMORY:
     cause = "out of host memory";

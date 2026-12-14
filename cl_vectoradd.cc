@@ -92,7 +92,7 @@ void ocl_ctx_t::process_buffers(T const *pa, T const *pb, T *pc, size_t sz) {
   cl::copy(queue, pa, pa + sz, abuf);
   cl::copy(queue, pb, pb + sz, bbuf);
 
-  cl::Program program(std::string(vakernel), true);
+  cl::Program program(context, std::string(vakernel), true);
   cl::KernelFunctor<cl::Buffer, cl::Buffer, cl::Buffer> add_vecs(program,
                                                                  "vector_add");
 
